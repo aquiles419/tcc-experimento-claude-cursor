@@ -1,0 +1,25 @@
+# Cada serviço monta APENAS a pasta da execução atual (EXEC_DIR) em /workspace.
+# Nenhum serviço de agente enxerga testes-ocultos/, resultados/ ou outras execuções.
+# Os scripts em scripts/ definem EXEC_DIR e os demais caminhos; não rode à mão sem eles.
+name: experimento
+
+services:
+  claude:
+    build: ./docker/claude
+    image: experimento-claude:2.1.337
+    # Lido do .env, mas SÓ o token do Claude entra neste container.
+    environment:
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:?preencha CLAUDE_CODE_OAUTH_TOKEN no .env}
+    volumes:
+      - ${EXEC_DIR:?defina EXEC_DIR}:/workspace
+    working_dir: /workspace
+
+  cursor:
+    build: ./docker/cursor
+    image: experimento-cursor:2026.12.04-3564be9
+    # Lido do .env, mas SÓ a chave do Cursor entra neste container.
+    environment:
+      CURSOR_API_KEY: ${CURSOR_API_KEY:?preencha CURSOR_API_KEY no .env}
+    volumes:
+      - ${EXEC_DIR:?defina EXEC_DIR}:/workspace
+    working_dir: /workspace

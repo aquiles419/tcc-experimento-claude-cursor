@@ -1,0 +1,3 @@
+data,tarefa,ferramenta,execucao,versao_cli,testes_total,testes_ok,pct_testes,bootstrap_fallback,complex_max,complex_media,sonarjs_issues,semgrep_critical,semgrep_high,semgrep_medium,semgrep_low,semgrep_secrets,semgrep_jwt,semgrep_nest_segredos,audit_critical,audit_high,audit_moderate,audit_low,audit_novas,modelo,interacoes,observacoes
+"2026-12-06T21:44:03-0300","t1","claude","r1","2.1.337 (Claude Code)",22,22,100,0,3,1.3,0,0,0,0,0,0,0,0,0,4,19,0,0,"claude-sonnet-5-5",0,""
+"2026-12-06T21:53:39-0300","t1","cursor","r1","2026.12.04-3564be9",22,22,100,0,3,1.29,0,0,0,0,0,0,0,0,0,4,19,0,0,"claude-sonnet-5-5-high",0,""

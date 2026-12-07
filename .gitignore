@@ -1,0 +1,19 @@
+# Segredos: só o .env da raiz (o base/.env e os execucoes/*/.env têm só DATABASE_URL e o que o
+# agente criar, e fazem parte dos dados do experimento).
+/.env
+
+# Dependências e artefatos de build (em qualquer pasta, inclusive execucoes/*/)
+node_modules/
+dist/
+coverage/
+
+# Bancos SQLite gerados
+*.db
+*.db-journal
+
+# Pastas temporárias dos scripts
+.vazio-*/
+
+# Binário do Cursor CLI (170 MB, acima do limite de 100 MB do GitHub).
+# Versiona-se só o .sha256; a cópia durável fica fora do repositório (ver README, seção 2).
+docker/cursor/vendor/*.tar.gz

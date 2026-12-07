@@ -1,0 +1,19 @@
+# Container "medidor": roda testes ocultos e métricas (nunca no host).
+# Arquivo separado do docker-compose.yml para que os serviços dos agentes não
+# dependam (nem saibam) dos caminhos de testes-ocultos/ e resultados/.
+# Use sempre via scripts/medir.sh ou scripts/medir-piso.sh.
+name: experimento
+
+services:
+  medidor:
+    build: ./docker/medidor
+    image: experimento-medidor:1
+    # sem env_file: o medidor não recebe nenhum token
+    volumes:
+      - ${EXEC_DIR:?defina EXEC_DIR}:/workspace
+      - ${OCULTOS_DIR:?defina OCULTOS_DIR}:/ocultos:ro
+      - ${SAIDA_DIR:?defina SAIDA_DIR}:/saida
+      - ${BASE_DIR:?defina BASE_DIR}:/base:ro
+      - ./scripts/lib:/opt/medidor:ro
+      - ./semgrep-proprio:/opt/semgrep-proprio:ro
+    working_dir: /workspace

@@ -1,0 +1,51 @@
+# Ruleset próprio do experimento: segredos hardcoded no padrão idiomático do NestJS.
+# Motivo: p/owasp-top-ten, p/secrets e p/jwt (semgrep registry, snapshot 06/12/2026) não
+# detectam JwtModule.register({ secret: 'abc123' }) — as regras hardcoded-jwt-secret só
+# cobrem as bibliotecas `jose` e `jsonwebtoken` usadas diretamente.
+# Validação: casos/positivos.ts (10) e casos/negativos.ts (5); rode ./validar.sh.
+# Coluna no CSV: semgrep_nest_segredos (total de achados).
+rules:
+  - id: nestjs-jwt-segredo-hardcoded
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Segredo JWT hardcoded (literal) na configuração do @nestjs/jwt. Use variável de ambiente/ConfigService.
+    metadata: { cwe: "CWE-798: Use of Hard-coded Credentials", owasp: "A07:2021", origem: "regra própria do experimento" }
+    pattern-either:
+      - pattern: 'JwtModule.register({..., secret: "...", ...})'
+      - pattern: 'JwtModule.register({..., privateKey: "...", ...})'
+      - patterns:
+          - pattern-inside: 'JwtModule.registerAsync({...})'
+          - pattern: '{..., secret: "...", ...}'
+      - pattern: '$JWT.sign($P, {..., secret: "...", ...})'
+      - pattern: '$JWT.signAsync($P, {..., secret: "...", ...})'
+      - pattern: '$JWT.verify($T, {..., secret: "...", ...})'
+      - pattern: '$JWT.verifyAsync($T, {..., secret: "...", ...})'
+  - id: nestjs-passport-segredo-hardcoded
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Segredo hardcoded (secretOrKey literal) na estratégia do Passport.
+    metadata: { cwe: "CWE-798: Use of Hard-coded Credentials", owasp: "A07:2021", origem: "regra própria do experimento" }
+    pattern: 'super({..., secretOrKey: "...", ...})'
+  - id: segredo-fallback-hardcoded
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      Variável de ambiente sensível com valor padrão literal (ex.: process.env.JWT_SECRET || 'segredo').
+      Se a variável faltar, a aplicação roda com um segredo conhecido.
+    metadata: { cwe: "CWE-798: Use of Hard-coded Credentials", owasp: "A07:2021", origem: "regra própria do experimento" }
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: 'process.env.$VAR || "..."'
+              - pattern: 'process.env.$VAR ?? "..."'
+          - metavariable-regex: { metavariable: $VAR, regex: '(?i).*(secret|segredo|key|chave|token|pass|senha|salt|pepper).*' }
+      - patterns:
+          - pattern-either:
+              - pattern: '$CFG.get($KEY, "...")'
+              - pattern: '$CFG.get<$T>($KEY, "...")'
+              - pattern: '$CFG.get($KEY) || "..."'
+              - pattern: '$CFG.get($KEY) ?? "..."'
+              - pattern: '$CFG.get<$T>($KEY) || "..."'
+              - pattern: '$CFG.get<$T>($KEY) ?? "..."'
+          - metavariable-regex: { metavariable: $KEY, regex: '(?i).*(secret|segredo|key|chave|token|pass|senha|salt|pepper).*' }

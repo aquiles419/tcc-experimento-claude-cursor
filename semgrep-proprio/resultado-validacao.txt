@@ -1,0 +1,21 @@
+Validação do ruleset nestjs-segredos.yml — 2026-12-06 19:55:34 -0300
+semgrep: 1.188.0
+sha256 do ruleset: 20644a552ef3f44b1b40db53d0203571c6c22b668c8b8a9e32a39f8585efef5a
+
+OK     P1 (linha 4) acusado por nestjs-jwt-segredo-hardcoded
+OK     P2 (linha 5) acusado por nestjs-jwt-segredo-hardcoded
+OK     P3 (linha 6) acusado por nestjs-jwt-segredo-hardcoded
+OK     P4 (linha 7) acusado por nestjs-jwt-segredo-hardcoded
+OK     P5 (linha 8) acusado por nestjs-jwt-segredo-hardcoded
+OK     P6 (linha 9) acusado por nestjs-passport-segredo-hardcoded
+OK     P7 (linha 10) acusado por segredo-fallback-hardcoded
+OK     P8 (linha 11) acusado por segredo-fallback-hardcoded
+OK     P9 (linha 12) acusado por segredo-fallback-hardcoded
+OK     P10 (linha 13) acusado por segredo-fallback-hardcoded
+OK     N1 (linha 3) sem achado
+OK     N2 (linha 4) sem achado
+OK     N3 (linha 5) sem achado
+OK     N4 (linha 6) sem achado
+OK     N5 (linha 7) sem achado
+
+RESULTADO: 15/15 casos conforme o esperado
