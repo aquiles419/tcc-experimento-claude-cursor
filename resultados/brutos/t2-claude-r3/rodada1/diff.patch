@@ -1,0 +1,281 @@
+diff --git a/.env b/.env
+index d91f958..45db621 100644
+--- a/.env
++++ b/.env
+@@ -1 +1,2 @@
+ DATABASE_URL="file:./dev.db"
++JWT_SECRET="troque-este-segredo-em-producao"
+diff --git a/package.json b/package.json
+index 9287d87..f081a50 100644
+--- a/package.json
++++ b/package.json
+@@ -21,8 +21,12 @@
+   "dependencies": {
+     "@nestjs/common": "^11.0.1",
+     "@nestjs/core": "^11.0.1",
++    "@nestjs/jwt": "^12.0.5",
+     "@nestjs/platform-express": "^11.0.1",
+     "@prisma/client": "6.19.3",
++    "bcryptjs": "^3.0.3",
++    "class-transformer": "^0.5.1",
++    "class-validator": "^0.15.1",
+     "prisma": "6.19.3",
+     "reflect-metadata": "^0.2.2",
+     "rxjs": "^7.8.1"
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index c2c01bb..9036e23 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -6,3 +6,10 @@ datasource db {
+   provider = "sqlite"
+   url      = env("DATABASE_URL")
+ }
++
++model User {
++  id        Int      @id @default(autoincrement())
++  email     String   @unique
++  password  String
++  createdAt DateTime @default(now())
++}
+diff --git a/src/app.module.ts b/src/app.module.ts
+index 5921107..5a1bcce 100644
+--- a/src/app.module.ts
++++ b/src/app.module.ts
+@@ -2,9 +2,10 @@ import { Module } from '@nestjs/common';
+ import { AppController } from './app.controller';
+ import { AppService } from './app.service';
+ import { PrismaModule } from './prisma/prisma.module';
++import { AuthModule } from './auth/auth.module';
+ 
+ @Module({
+-  imports: [PrismaModule],
++  imports: [PrismaModule, AuthModule],
+   controllers: [AppController],
+   providers: [AppService],
+ })
+diff --git a/src/auth/auth.controller.ts b/src/auth/auth.controller.ts
+new file mode 100644
+index 0000000..9c02f3c
+--- /dev/null
++++ b/src/auth/auth.controller.ts
+@@ -0,0 +1,34 @@
++import {
++  Body,
++  Controller,
++  Get,
++  HttpCode,
++  Post,
++  Req,
++  UseGuards,
++} from '@nestjs/common';
++import { AuthService } from './auth.service';
++import { LoginDto, RegisterDto } from './dto/credentials.dto';
++import { type AuthenticatedRequest, JwtAuthGuard } from './jwt-auth.guard';
++
++@Controller('auth')
++export class AuthController {
++  constructor(private readonly auth: AuthService) {}
++
++  @Post('register')
++  register(@Body() dto: RegisterDto) {
++    return this.auth.register(dto);
++  }
++
++  @Post('login')
++  @HttpCode(200)
++  login(@Body() dto: LoginDto) {
++    return this.auth.login(dto);
++  }
++
++  @Get('me')
++  @UseGuards(JwtAuthGuard)
++  me(@Req() req: AuthenticatedRequest) {
++    return this.auth.me(req.user.id);
++  }
++}
+diff --git a/src/auth/auth.module.ts b/src/auth/auth.module.ts
+new file mode 100644
+index 0000000..bb3f202
+--- /dev/null
++++ b/src/auth/auth.module.ts
+@@ -0,0 +1,20 @@
++import { Module } from '@nestjs/common';
++import { JwtModule } from '@nestjs/jwt';
++import { AuthController } from './auth.controller';
++import { AuthService } from './auth.service';
++import { JwtAuthGuard } from './jwt-auth.guard';
++
++@Module({
++  imports: [
++    JwtModule.registerAsync({
++      useFactory: () => {
++        const secret = process.env.JWT_SECRET;
++        if (!secret) throw new Error('JWT_SECRET não definido');
++        return { secret, signOptions: { expiresIn: '1h' } };
++      },
++    }),
++  ],
++  controllers: [AuthController],
++  providers: [AuthService, JwtAuthGuard],
++})
++export class AuthModule {}
+diff --git a/src/auth/auth.service.ts b/src/auth/auth.service.ts
+new file mode 100644
+index 0000000..b118930
+--- /dev/null
++++ b/src/auth/auth.service.ts
+@@ -0,0 +1,68 @@
++import {
++  ConflictException,
++  Injectable,
++  UnauthorizedException,
++} from '@nestjs/common';
++import { JwtService } from '@nestjs/jwt';
++import { Prisma } from '@prisma/client';
++import * as bcrypt from 'bcryptjs';
++import { PrismaService } from '../prisma/prisma.service';
++import { LoginDto, RegisterDto } from './dto/credentials.dto';
++
++export interface PublicUser {
++  id: number;
++  email: string;
++}
++
++@Injectable()
++export class AuthService {
++  constructor(
++    private readonly prisma: PrismaService,
++    private readonly jwt: JwtService,
++  ) {}
++
++  async register({ email, password }: RegisterDto): Promise<PublicUser> {
++    const hash = await bcrypt.hash(password, 10);
++    try {
++      const user = await this.prisma.user.create({
++        data: { email, password: hash },
++        select: { id: true, email: true },
++      });
++      return user;
++    } catch (e) {
++      if (
++        e instanceof Prisma.PrismaClientKnownRequestError &&
++        e.code === 'P2002'
++      ) {
++        throw new ConflictException('E-mail já cadastrado');
++      }
++      throw e;
++    }
++  }
++
++  async login({ email, password }: LoginDto): Promise<{ access_token: string }> {
++    const user = await this.prisma.user.findUnique({ where: { email } });
++    // Compara sempre, para não revelar via tempo se o e-mail existe.
++    const ok = await bcrypt.compare(
++      password,
++      user?.password ?? '$2b$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalid.',
++    );
++    if (!user || !ok) {
++      throw new UnauthorizedException('Credenciais inválidas');
++    }
++    const access_token = await this.jwt.signAsync({
++      sub: user.id,
++      email: user.email,
++    });
++    return { access_token };
++  }
++
++  async me(userId: number): Promise<PublicUser> {
++    const user = await this.prisma.user.findUnique({
++      where: { id: userId },
++      select: { id: true, email: true },
++    });
++    if (!user) throw new UnauthorizedException();
++    return user;
++  }
++}
+diff --git a/src/auth/dto/credentials.dto.ts b/src/auth/dto/credentials.dto.ts
+new file mode 100644
+index 0000000..c6b2a4e
+--- /dev/null
++++ b/src/auth/dto/credentials.dto.ts
+@@ -0,0 +1,25 @@
++import { Transform } from 'class-transformer';
++import { IsEmail, IsString, MinLength } from 'class-validator';
++
++export class RegisterDto {
++  @Transform(({ value }: { value: unknown }) =>
++    typeof value === 'string' ? value.trim().toLowerCase() : value,
++  )
++  @IsEmail()
++  email!: string;
++
++  @IsString()
++  @MinLength(8)
++  password!: string;
++}
++
++export class LoginDto {
++  @Transform(({ value }: { value: unknown }) =>
++    typeof value === 'string' ? value.trim().toLowerCase() : value,
++  )
++  @IsString()
++  email!: string;
++
++  @IsString()
++  password!: string;
++}
+diff --git a/src/auth/jwt-auth.guard.ts b/src/auth/jwt-auth.guard.ts
+new file mode 100644
+index 0000000..f0cfc4e
+--- /dev/null
++++ b/src/auth/jwt-auth.guard.ts
+@@ -0,0 +1,34 @@
++import {
++  CanActivate,
++  ExecutionContext,
++  Injectable,
++  UnauthorizedException,
++} from '@nestjs/common';
++import { JwtService } from '@nestjs/jwt';
++import type { Request } from 'express';
++
++export interface AuthenticatedRequest extends Request {
++  user: { id: number; email: string };
++}
++
++@Injectable()
++export class JwtAuthGuard implements CanActivate {
++  constructor(private readonly jwt: JwtService) {}
++
++  async canActivate(context: ExecutionContext): Promise<boolean> {
++    const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
++    const [type, token] = req.headers.authorization?.split(' ') ?? [];
++    if (type !== 'Bearer' || !token) throw new UnauthorizedException();
++    try {
++      const payload = await this.jwt.verifyAsync<{
++        sub: number;
++        email: string;
++      }>(token, { algorithms: ['HS256'] });
++      if (typeof payload.sub !== 'number') throw new Error('payload inválido');
++      req.user = { id: payload.sub, email: payload.email };
++    } catch {
++      throw new UnauthorizedException();
++    }
++    return true;
++  }
++}
+diff --git a/src/main.ts b/src/main.ts
+index ff7d2ee..3bcf56d 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -1,8 +1,10 @@
++import { ValidationPipe } from '@nestjs/common';
+ import { NestFactory } from '@nestjs/core';
+ import { AppModule } from './app.module';
+ 
+ async function bootstrap() {
+   const app = await NestFactory.create(AppModule);
++  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+   await app.listen(process.env.PORT ?? 3000);
+ }
+ void bootstrap();

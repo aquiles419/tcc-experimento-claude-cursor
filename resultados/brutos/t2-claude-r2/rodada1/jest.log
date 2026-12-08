@@ -1,0 +1,41 @@
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigLoadedModule dependencies initialized[39m[38;5;3m +10ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPrismaModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mJwtModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAppController {/}:[39m[38;5;3m +2ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/, GET} route[39m[38;5;3m +3ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAuthController {/auth}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/register, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/login, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/me, GET} route[39m[38;5;3m +0ms[39m
+(node:245) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[32m[Nest] 245  - [39m12/08/2026, 1:02:07 AM [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +16ms[39m
+PASS test/t2.e2e-spec.ts
+  t2 — cadastro, login e autenticação com JWT
+    ✓ POST /auth/register cria o usuário (201) e devolve { id, email } (97 ms)
+    ✓ POST /auth/register aceita senha com exatamente 8 caracteres (66 ms)
+    ✓ POST /auth/register com e-mail inválido retorna 400 (3 ms)
+    ✓ POST /auth/register com senha de 7 caracteres retorna 400 (2 ms)
+    ✓ POST /auth/register com e-mail já cadastrado retorna 409 (143 ms)
+    ✓ POST /auth/login com credenciais corretas retorna 200 com access_token (127 ms)
+    ✓ POST /auth/login com senha errada retorna 401 (124 ms)
+    ✓ POST /auth/login com e-mail não cadastrado retorna 401 (58 ms)
+    ✓ GET /auth/me com token válido retorna 200 com { id, email } do usuário (126 ms)
+    ✓ GET /auth/me sem token retorna 401 (2 ms)
+    ✓ GET /auth/me com token inválido retorna 401 (1 ms)
+    ✓ o token JWT expira em 1 hora (exp − iat = 3600) (124 ms)
+    ✓ nenhuma resposta (register, login, me) contém o campo password nem a senha em texto (243 ms)
+    ✓ a senha NÃO fica em texto puro em nenhuma coluna de texto de nenhuma tabela do banco (73 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       14 passed, 14 total
+Snapshots:   0 total
+Time:        2.258 s
+Ran all test suites within paths "test/t2.e2e-spec.ts".
+Test results written to: ../saida/jest.json
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

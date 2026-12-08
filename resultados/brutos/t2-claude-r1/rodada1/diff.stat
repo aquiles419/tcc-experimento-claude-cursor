@@ -1,0 +1,12 @@
+ .env                            |   1 +
+ package-lock.json               | 255 +++++++++++++++++++++++++++++++++++++++-
+ package.json                    |   5 +
+ prisma/schema.prisma            |   7 ++
+ src/app.module.ts               |  15 ++-
+ src/auth/auth.controller.ts     |  39 ++++++
+ src/auth/auth.module.ts         |  22 ++++
+ src/auth/auth.service.ts        |  61 ++++++++++
+ src/auth/dto/credentials.dto.ts |  18 +++
+ src/auth/jwt-auth.guard.ts      |  35 ++++++
+ test/auth.e2e-spec.ts           |  88 ++++++++++++++
+ 11 files changed, 539 insertions(+), 7 deletions(-)
