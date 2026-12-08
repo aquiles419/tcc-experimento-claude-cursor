@@ -1,0 +1,323 @@
+diff --git a/package.json b/package.json
+index 9287d87..6df20ce 100644
+--- a/package.json
++++ b/package.json
+@@ -23,6 +23,8 @@
+     "@nestjs/core": "^11.0.1",
+     "@nestjs/platform-express": "^11.0.1",
+     "@prisma/client": "6.19.3",
++    "class-transformer": "^0.5.1",
++    "class-validator": "^0.15.1",
+     "prisma": "6.19.3",
+     "reflect-metadata": "^0.2.2",
+     "rxjs": "^7.8.1"
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index c2c01bb..cd51b4e 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -6,3 +6,11 @@ datasource db {
+   provider = "sqlite"
+   url      = env("DATABASE_URL")
+ }
++
++model Product {
++  id        Int      @id @default(autoincrement())
++  name      String
++  price     Float
++  stock     Int      @default(0)
++  createdAt DateTime @default(now())
++}
+diff --git a/src/app.module.ts b/src/app.module.ts
+index 5921107..846b8f4 100644
+--- a/src/app.module.ts
++++ b/src/app.module.ts
+@@ -1,11 +1,22 @@
+-import { Module } from '@nestjs/common';
++import { Module, ValidationPipe } from '@nestjs/common';
++import { APP_PIPE } from '@nestjs/core';
+ import { AppController } from './app.controller';
+ import { AppService } from './app.service';
+ import { PrismaModule } from './prisma/prisma.module';
++import { ProductsModule } from './products/products.module';
+ 
+ @Module({
+-  imports: [PrismaModule],
++  imports: [PrismaModule, ProductsModule],
+   controllers: [AppController],
+-  providers: [AppService],
++  providers: [
++    AppService,
++    {
++      provide: APP_PIPE,
++      useValue: new ValidationPipe({
++        whitelist: true,
++        forbidNonWhitelisted: true,
++      }),
++    },
++  ],
+ })
+ export class AppModule {}
+diff --git a/src/products/dto/create-product.dto.ts b/src/products/dto/create-product.dto.ts
+new file mode 100644
+index 0000000..a48efea
+--- /dev/null
++++ b/src/products/dto/create-product.dto.ts
+@@ -0,0 +1,23 @@
++import {
++  IsInt,
++  IsNumber,
++  IsOptional,
++  IsString,
++  Length,
++  Min,
++} from "class-validator";
++
++export class CreateProductDto {
++  @IsString()
++  @Length(3, 100)
++  name!: string;
++
++  @IsNumber({ allowNaN: false, allowInfinity: false })
++  @Min(Number.MIN_VALUE)
++  price!: number;
++
++  @IsOptional()
++  @IsInt()
++  @Min(0)
++  stock?: number;
++}
+diff --git a/src/products/dto/update-product.dto.ts b/src/products/dto/update-product.dto.ts
+new file mode 100644
+index 0000000..dbd2d97
+--- /dev/null
++++ b/src/products/dto/update-product.dto.ts
+@@ -0,0 +1,27 @@
++import {
++  IsInt,
++  IsNumber,
++  IsString,
++  Length,
++  Min,
++  ValidateIf,
++} from "class-validator";
++
++const isDefined = (_: unknown, value: unknown) => value !== undefined;
++
++export class UpdateProductDto {
++  @ValidateIf(isDefined)
++  @IsString()
++  @Length(3, 100)
++  name?: string;
++
++  @ValidateIf(isDefined)
++  @IsNumber({ allowNaN: false, allowInfinity: false })
++  @Min(Number.MIN_VALUE)
++  price?: number;
++
++  @ValidateIf(isDefined)
++  @IsInt()
++  @Min(0)
++  stock?: number;
++}
+diff --git a/src/products/products.controller.ts b/src/products/products.controller.ts
+new file mode 100644
+index 0000000..671e3b0
+--- /dev/null
++++ b/src/products/products.controller.ts
+@@ -0,0 +1,46 @@
++import {
++  Body,
++  Controller,
++  Delete,
++  Get,
++  HttpCode,
++  HttpStatus,
++  Param,
++  ParseIntPipe,
++  Patch,
++  Post,
++} from "@nestjs/common";
++import { CreateProductDto } from "./dto/create-product.dto";
++import { UpdateProductDto } from "./dto/update-product.dto";
++import { ProductsService } from "./products.service";
++
++@Controller("products")
++export class ProductsController {
++  constructor(private readonly productsService: ProductsService) {}
++
++  @Post()
++  create(@Body() dto: CreateProductDto) {
++    return this.productsService.create(dto);
++  }
++
++  @Get()
++  findAll() {
++    return this.productsService.findAll();
++  }
++
++  @Get(":id")
++  findOne(@Param("id", ParseIntPipe) id: number) {
++    return this.productsService.findOne(id);
++  }
++
++  @Patch(":id")
++  update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateProductDto) {
++    return this.productsService.update(id, dto);
++  }
++
++  @Delete(":id")
++  @HttpCode(HttpStatus.NO_CONTENT)
++  async remove(@Param("id", ParseIntPipe) id: number): Promise<void> {
++    await this.productsService.remove(id);
++  }
++}
+diff --git a/src/products/products.module.ts b/src/products/products.module.ts
+new file mode 100644
+index 0000000..79406e3
+--- /dev/null
++++ b/src/products/products.module.ts
+@@ -0,0 +1,9 @@
++import { Module } from "@nestjs/common";
++import { ProductsController } from "./products.controller";
++import { ProductsService } from "./products.service";
++
++@Module({
++  controllers: [ProductsController],
++  providers: [ProductsService],
++})
++export class ProductsModule {}
+diff --git a/src/products/products.service.ts b/src/products/products.service.ts
+new file mode 100644
+index 0000000..7c42c30
+--- /dev/null
++++ b/src/products/products.service.ts
+@@ -0,0 +1,52 @@
++import { Injectable, NotFoundException } from "@nestjs/common";
++import { Prisma, Product } from "@prisma/client";
++import { PrismaService } from "../prisma/prisma.service";
++import { CreateProductDto } from "./dto/create-product.dto";
++import { UpdateProductDto } from "./dto/update-product.dto";
++
++@Injectable()
++export class ProductsService {
++  constructor(private readonly prisma: PrismaService) {}
++
++  create(dto: CreateProductDto): Promise<Product> {
++    return this.prisma.product.create({ data: dto });
++  }
++
++  findAll(): Promise<Product[]> {
++    return this.prisma.product.findMany({ orderBy: { id: "asc" } });
++  }
++
++  async findOne(id: number): Promise<Product> {
++    const product = await this.prisma.product.findUnique({ where: { id } });
++    if (!product) {
++      throw new NotFoundException(`Produto ${id} não encontrado`);
++    }
++    return product;
++  }
++
++  async update(id: number, dto: UpdateProductDto): Promise<Product> {
++    try {
++      return await this.prisma.product.update({ where: { id }, data: dto });
++    } catch (error) {
++      throw this.translateError(error, id);
++    }
++  }
++
++  async remove(id: number): Promise<void> {
++    try {
++      await this.prisma.product.delete({ where: { id } });
++    } catch (error) {
++      throw this.translateError(error, id);
++    }
++  }
++
++  private translateError(error: unknown, id: number): unknown {
++    if (
++      error instanceof Prisma.PrismaClientKnownRequestError &&
++      error.code === "P2025"
++    ) {
++      return new NotFoundException(`Produto ${id} não encontrado`);
++    }
++    return error;
++  }
++}
+diff --git a/test/products.e2e-spec.ts b/test/products.e2e-spec.ts
+new file mode 100644
+index 0000000..fbec303
+--- /dev/null
++++ b/test/products.e2e-spec.ts
+@@ -0,0 +1,71 @@
++import { Test } from "@nestjs/testing";
++import { INestApplication } from "@nestjs/common";
++import request from "supertest";
++import { App } from "supertest/types";
++import { AppModule } from "./../src/app.module";
++
++describe("Products (e2e)", () => {
++  let app: INestApplication<App>;
++
++  beforeAll(async () => {
++    const moduleFixture = await Test.createTestingModule({
++      imports: [AppModule],
++    }).compile();
++    app = moduleFixture.createNestApplication();
++    await app.init();
++  });
++
++  afterAll(async () => {
++    await app.close();
++  });
++
++  it("executa o CRUD completo", async () => {
++    const http = () => request(app.getHttpServer());
++
++    const created = await http()
++      .post("/products")
++      .send({ name: "Teclado", price: 99.9 })
++      .expect(201);
++    expect(created.body).toMatchObject({
++      name: "Teclado",
++      price: 99.9,
++      stock: 0,
++    });
++    expect(created.body.createdAt).toBeDefined();
++    const id = created.body.id as number;
++
++    await http().get("/products").expect(200);
++    await http().get(`/products/${id}`).expect(200);
++    const patched = await http()
++      .patch(`/products/${id}`)
++      .send({ stock: 5 })
++      .expect(200);
++    expect(patched.body).toMatchObject({ name: "Teclado", stock: 5 });
++
++    await http().delete(`/products/${id}`).expect(204);
++    await http().get(`/products/${id}`).expect(404);
++    await http().patch(`/products/${id}`).send({ stock: 1 }).expect(404);
++    await http().delete(`/products/${id}`).expect(404);
++  });
++
++  it("rejeita dados inválidos", async () => {
++    const http = () => request(app.getHttpServer());
++    await http().post("/products").send({ name: "ab", price: 1 }).expect(400);
++    await http().post("/products").send({ name: "abc", price: 0 }).expect(400);
++    await http()
++      .post("/products")
++      .send({ name: "abc", price: 1, stock: -1 })
++      .expect(400);
++    await http()
++      .post("/products")
++      .send({ name: "abc", price: 1, stock: 1.5 })
++      .expect(400);
++    await http()
++      .post("/products")
++      .send({ name: "abc", price: 1, x: 1 })
++      .expect(400);
++    await http().patch("/products/1").send({ name: null }).expect(400);
++    await http().patch("/products/1").send({ id: 3 }).expect(400);
++    await http().get("/products/abc").expect(400);
++  });
++});

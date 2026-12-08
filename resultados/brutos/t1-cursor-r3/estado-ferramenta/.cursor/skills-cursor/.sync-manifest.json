@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "skills": {
+    "agent-sdk-create-agent": {
+      "lastSyncedAt": 1796690717769
+    },
+    "autopilot": {
+      "lastSyncedAt": 1796690717769
+    },
+    "canvas": {
+      "lastSyncedAt": 1796690717769
+    },
+    "create-hook": {
+      "lastSyncedAt": 1796690717769
+    },
+    "create-rule": {
+      "lastSyncedAt": 1796690717769
+    },
+    "create-skill": {
+      "lastSyncedAt": 1796690717769
+    },
+    "create-subagent": {
+      "lastSyncedAt": 1796690717769
+    },
+    "sdk": {
+      "lastSyncedAt": 1796690717769
+    },
+    "goal": {
+      "lastSyncedAt": 1796690717769
+    },
+    "loop": {
+      "lastSyncedAt": 1796690717769
+    },
+    "migrate-to-skills": {
+      "lastSyncedAt": 1796690717769
+    },
+    "new-repo": {
+      "lastSyncedAt": 1796690717769
+    },
+    "origin": {
+      "lastSyncedAt": 1796690717769
+    },
+    "share": {
+      "lastSyncedAt": 1796690717769
+    },
+    "review": {
+      "lastSyncedAt": 1796690717769
+    },
+    "review-bugbot": {
+      "lastSyncedAt": 1796690717769
+    },
+    "review-security": {
+      "lastSyncedAt": 1796690717769
+    },
+    "rename-chat": {
+      "lastSyncedAt": 1796690717769
+    },
+    "shell": {
+      "lastSyncedAt": 1796690717769
+    },
+    "split-to-prs": {
+      "lastSyncedAt": 1796690717769
+    },
+    "statusline": {
+      "lastSyncedAt": 1796690717769
+    },
+    "update-cli-config": {
+      "lastSyncedAt": 1796690717769
+    },
+    "update-cursor-settings": {
+      "lastSyncedAt": 1796690717769
+    }
+  },
+  "lastInventoryAt": 1796690717769
+}

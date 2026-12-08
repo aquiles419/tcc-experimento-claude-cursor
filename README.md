@@ -249,6 +249,8 @@ Copia o estado final da ferramenta para os brutos, remove o container e **arquiv
 
 Ao fim de cada dia de coleta, versione tudo:
 
+**Antes, finalize as execuções do dia** (`finalizar.sh`). Uma execução ainda aberta tem `.git` próprio, e o `git add -A` a registraria só como referência (avisa `adding embedded git repository`), **sem o código**. Se vir esse aviso, desfaça com `git rm --cached execucoes/<pasta>` e finalize a execução antes.
+
 ```bash
 git add -A && git status --short | head   # confira o que vai entrar
 git commit -m "coleta: <tarefas/execuções do dia>"

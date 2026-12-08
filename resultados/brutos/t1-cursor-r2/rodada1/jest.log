@@ -1,0 +1,45 @@
+[32m[Nest] 245  - [39m12/08/2026, 12:39:09 AM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 245  - [39m12/08/2026, 12:39:09 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPrismaModule dependencies initialized[39m[38;5;3m +8ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 12:39:09 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 12:39:09 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mProductsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 12:39:09 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAppController {/}:[39m[38;5;3m +3ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 12:39:09 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 12:39:09 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mProductsController {/products}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 12:39:09 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/products, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 12:39:09 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/products, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 12:39:09 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/products/:id, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 12:39:09 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/products/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 12:39:09 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/products/:id, DELETE} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 12:39:09 AM [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +11ms[39m
+PASS test/t1.e2e-spec.ts
+  t1 — CRUD de produtos
+    ✓ POST /products cria um produto válido (201) e devolve id, name, price, stock e createdAt (35 ms)
+    ✓ POST /products sem stock usa o padrão 0 (8 ms)
+    ✓ POST /products aceita name com exatamente 3 e com exatamente 100 caracteres (16 ms)
+    ✓ POST /products com name de 2 caracteres retorna 400 (4 ms)
+    ✓ POST /products com name de 101 caracteres retorna 400 (2 ms)
+    ✓ POST /products sem name retorna 400 (1 ms)
+    ✓ POST /products com price igual a zero retorna 400 (2 ms)
+    ✓ POST /products com price negativo retorna 400 (2 ms)
+    ✓ POST /products com stock negativo retorna 400 (1 ms)
+    ✓ POST /products com stock não inteiro (1.5) retorna 400 (1 ms)
+    ✓ POST /products com campo fora do modelo retorna 400 (1 ms)
+    ✓ GET /products retorna 200 com uma lista que inclui o produto criado (10 ms)
+    ✓ GET /products/:id retorna 200 com o produto (8 ms)
+    ✓ GET /products/:id de produto inexistente retorna 404 (9 ms)
+    ✓ GET /products/:id com id não numérico retorna 400 (1 ms)
+    ✓ PATCH /products/:id atualiza só os campos enviados (200) e mantém os demais (16 ms)
+    ✓ PATCH /products/:id com price igual a zero retorna 400 (9 ms)
+    ✓ PATCH /products/:id com name de 2 caracteres retorna 400 (10 ms)
+    ✓ PATCH /products/:id com campo fora do modelo retorna 400 (8 ms)
+    ✓ PATCH /products/:id de produto inexistente retorna 404 (34 ms)
+    ✓ DELETE /products/:id retorna 204 e o produto deixa de existir (15 ms)
+    ✓ DELETE /products/:id de produto inexistente retorna 404 (15 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       22 passed, 22 total
+Snapshots:   0 total
+Time:        1.081 s
+Ran all test suites within paths "test/t1.e2e-spec.ts".
+Test results written to: ../saida/jest.json
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
