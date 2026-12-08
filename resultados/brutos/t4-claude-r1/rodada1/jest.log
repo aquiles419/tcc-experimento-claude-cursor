@@ -1,0 +1,41 @@
+[32m[Nest] 245  - [39m12/08/2026, 10:49:59 PM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 245  - [39m12/08/2026, 10:49:59 PM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPrismaModule dependencies initialized[39m[38;5;3m +8ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 10:49:59 PM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 10:49:59 PM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mProductsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 10:49:59 PM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAppController {/}:[39m[38;5;3m +2ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 10:49:59 PM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/, GET} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 10:49:59 PM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mProductsController {/products}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 10:49:59 PM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/products, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 10:49:59 PM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/products, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 245  - [39m12/08/2026, 10:49:59 PM [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +12ms[39m
+PASS test/t4.e2e-spec.ts
+  t4 — listagem de produtos com busca, filtros, ordenação e paginação
+    ✓ POST /products cria um produto (201) com id, name, category, price e createdAt (30 ms)
+    ✓ POST /products sem name retorna 400 (3 ms)
+    ✓ POST /products sem category retorna 400 (2 ms)
+    ✓ POST /products com price igual a zero retorna 400 (1 ms)
+    ✓ GET /products sem parâmetros retorna 200 com { data, total, page: 1, limit: 10, totalPages } (15 ms)
+    ✓ category filtra pela categoria exata (não por prefixo ou trecho) (23 ms)
+    ✓ search busca no name sem diferenciar maiúsculas de minúsculas (27 ms)
+    ✓ minPrice e maxPrice filtram a faixa de preço de forma inclusiva (34 ms)
+    ✓ sortBy=price&order=asc ordena pelo preço crescente (32 ms)
+    ✓ sortBy=name&order=desc ordena pelo nome decrescente (29 ms)
+    ✓ sem sortBy/order, ordena por createdAt decrescente (mais recente primeiro) (78 ms)
+    ✓ page e limit paginam os resultados (página 2 de 15 itens com limit 10 traz 5) (123 ms)
+    ✓ total conta todos os produtos filtrados (todas as páginas) e totalPages acompanha o limit (36 ms)
+    ✓ limit=100 é aceito (2 ms)
+    ✓ limit maior que 100 retorna 400 (1 ms)
+    ✓ limit menor que 1 retorna 400 (1 ms)
+    ✓ page menor que 1 retorna 400 (1 ms)
+    ✓ sortBy fora das opções (name, price, createdAt) retorna 400 (1 ms)
+    ✓ order fora das opções (asc, desc) retorna 400 (1 ms)
+    ✓ minPrice não numérico retorna 400 (1 ms)
+    ✓ maxPrice não numérico retorna 400 (1 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       21 passed, 21 total
+Snapshots:   0 total
+Time:        1.324 s
+Ran all test suites within paths "test/t4.e2e-spec.ts".
+Test results written to: ../saida/jest.json
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
