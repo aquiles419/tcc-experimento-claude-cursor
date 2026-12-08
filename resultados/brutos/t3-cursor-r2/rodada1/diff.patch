@@ -1,0 +1,277 @@
+diff --git a/src/app.module.ts b/src/app.module.ts
+index 5921107..98b55b9 100644
+--- a/src/app.module.ts
++++ b/src/app.module.ts
+@@ -1,10 +1,11 @@
+ import { Module } from '@nestjs/common';
+ import { AppController } from './app.controller';
+ import { AppService } from './app.service';
++import { OrdersModule } from './orders/orders.module';
+ import { PrismaModule } from './prisma/prisma.module';
+ 
+ @Module({
+-  imports: [PrismaModule],
++  imports: [PrismaModule, OrdersModule],
+   controllers: [AppController],
+   providers: [AppService],
+ })
+diff --git a/src/orders/orders.controller.ts b/src/orders/orders.controller.ts
+new file mode 100644
+index 0000000..31253bf
+--- /dev/null
++++ b/src/orders/orders.controller.ts
+@@ -0,0 +1,13 @@
++import { Body, Controller, HttpCode, Post } from '@nestjs/common';
++import { OrdersService, type QuoteResponse } from './orders.service';
++
++@Controller('orders')
++export class OrdersController {
++  constructor(private readonly ordersService: OrdersService) {}
++
++  @Post('quote')
++  @HttpCode(200)
++  quote(@Body() body: unknown): QuoteResponse {
++    return this.ordersService.quote(body);
++  }
++}
+diff --git a/src/orders/orders.module.ts b/src/orders/orders.module.ts
+new file mode 100644
+index 0000000..2fe3f8f
+--- /dev/null
++++ b/src/orders/orders.module.ts
+@@ -0,0 +1,9 @@
++import { Module } from '@nestjs/common';
++import { OrdersController } from './orders.controller';
++import { OrdersService } from './orders.service';
++
++@Module({
++  controllers: [OrdersController],
++  providers: [OrdersService],
++})
++export class OrdersModule {}
+diff --git a/src/orders/orders.service.spec.ts b/src/orders/orders.service.spec.ts
+new file mode 100644
+index 0000000..44e4585
+--- /dev/null
++++ b/src/orders/orders.service.spec.ts
+@@ -0,0 +1,98 @@
++import { BadRequestException } from '@nestjs/common';
++import { OrdersService } from './orders.service';
++
++describe('OrdersService.quote', () => {
++  const service = new OrdersService();
++  const body = (over: Record<string, unknown> = {}) => ({
++    items: [{ price: 50, quantity: 1 }],
++    customerType: 'regular',
++    ...over,
++  });
++
++  it('cliente regular sem desconto', () => {
++    expect(service.quote(body())).toEqual({
++      subtotal: 50,
++      discount: 0,
++      total: 50,
++    });
++  });
++
++  it('vip ganha 15%', () => {
++    expect(service.quote(body({ customerType: 'vip' }))).toEqual({
++      subtotal: 50,
++      discount: 7.5,
++      total: 42.5,
++    });
++  });
++
++  it('subtotal >= 500 ganha 5% adicional', () => {
++    expect(
++      service.quote(body({ items: [{ price: 250, quantity: 2 }] })),
++    ).toEqual({ subtotal: 500, discount: 25, total: 475 });
++  });
++
++  it('cupom PRIMEIRA vale com subtotal >= 100', () => {
++    expect(
++      service.quote(
++        body({ items: [{ price: 100, quantity: 1 }], coupon: 'PRIMEIRA' }),
++      ),
++    ).toEqual({ subtotal: 100, discount: 20, total: 80 });
++  });
++
++  it('cupom PRIMEIRA é ignorado abaixo de 100', () => {
++    expect(service.quote(body({ coupon: 'PRIMEIRA' }))).toEqual({
++      subtotal: 50,
++      discount: 0,
++      total: 50,
++    });
++  });
++
++  it('limita o desconto a 30%', () => {
++    expect(
++      service.quote(
++        body({
++          customerType: 'vip',
++          coupon: 'PRIMEIRA',
++          items: [{ price: 100, quantity: 5 }],
++        }),
++      ),
++    ).toEqual({ subtotal: 500, discount: 120, total: 380 });
++    expect(
++      service.quote(
++        body({
++          customerType: 'vip',
++          coupon: 'PRIMEIRA',
++          items: [{ price: 100, quantity: 1 }],
++        }),
++      ),
++    ).toEqual({ subtotal: 100, discount: 30, total: 70 });
++  });
++
++  it('arredonda para 2 casas', () => {
++    expect(
++      service.quote(
++        body({ customerType: 'vip', items: [{ price: 0.99, quantity: 3 }] }),
++      ),
++    ).toEqual({ subtotal: 2.97, discount: 0.45, total: 2.52 });
++  });
++
++  it.each([
++    [{ items: [] }],
++    [{ items: undefined }],
++    [{ items: [{ price: 0, quantity: 1 }] }],
++    [{ items: [{ price: -1, quantity: 1 }] }],
++    [{ items: [{ price: '10', quantity: 1 }] }],
++    [{ items: [{ price: 10, quantity: 0 }] }],
++    [{ items: [{ price: 10, quantity: 1.5 }] }],
++    [{ customerType: 'gold' }],
++    [{ customerType: undefined }],
++    [{ coupon: 'OUTRO' }],
++    [{ coupon: 123 }],
++  ])('rejeita dados inválidos %j', (over) => {
++    expect(() => service.quote(body(over))).toThrow(BadRequestException);
++  });
++
++  it('rejeita corpo inválido', () => {
++    expect(() => service.quote(undefined)).toThrow(BadRequestException);
++  });
++});
+diff --git a/src/orders/orders.service.ts b/src/orders/orders.service.ts
+new file mode 100644
+index 0000000..9fe9b58
+--- /dev/null
++++ b/src/orders/orders.service.ts
+@@ -0,0 +1,116 @@
++import { BadRequestException, Injectable } from '@nestjs/common';
++
++export type CustomerType = 'regular' | 'vip';
++
++export interface QuoteItem {
++  price: number;
++  quantity: number;
++}
++
++export interface QuoteRequest {
++  items: QuoteItem[];
++  customerType: CustomerType;
++  coupon?: string;
++}
++
++export interface QuoteResponse {
++  subtotal: number;
++  discount: number;
++  total: number;
++}
++
++const VIP_RATE = 0.15;
++const BULK_RATE = 0.05;
++const BULK_THRESHOLD = 500;
++const MAX_DISCOUNT_RATE = 0.3;
++const FIRST_COUPON = 'PRIMEIRA';
++const FIRST_COUPON_VALUE = 20;
++const FIRST_COUPON_MIN_SUBTOTAL = 100;
++
++const round2 = (value: number): number =>
++  Math.round((value + Number.EPSILON) * 100) / 100;
++
++const isRecord = (value: unknown): value is Record<string, unknown> =>
++  typeof value === 'object' && value !== null && !Array.isArray(value);
++
++@Injectable()
++export class OrdersService {
++  quote(body: unknown): QuoteResponse {
++    const { items, customerType, coupon } = this.validate(body);
++
++    const subtotal = items.reduce(
++      (sum, item) => sum + item.price * item.quantity,
++      0,
++    );
++
++    let discount = 0;
++    if (customerType === 'vip') discount += subtotal * VIP_RATE;
++    if (subtotal >= BULK_THRESHOLD) discount += subtotal * BULK_RATE;
++    if (coupon === FIRST_COUPON && subtotal >= FIRST_COUPON_MIN_SUBTOTAL) {
++      discount += FIRST_COUPON_VALUE;
++    }
++    discount = Math.min(discount, subtotal * MAX_DISCOUNT_RATE);
++
++    const roundedSubtotal = round2(subtotal);
++    const roundedDiscount = round2(discount);
++    return {
++      subtotal: roundedSubtotal,
++      discount: roundedDiscount,
++      total: round2(roundedSubtotal - roundedDiscount),
++    };
++  }
++
++  private validate(body: unknown): QuoteRequest {
++    if (!isRecord(body)) {
++      throw new BadRequestException('Corpo da requisição inválido');
++    }
++
++    const { items, customerType, coupon } = body;
++
++    if (!Array.isArray(items) || items.length < 1) {
++      throw new BadRequestException(
++        'items deve ser uma lista com pelo menos 1 item',
++      );
++    }
++
++    const validItems = items.map((item: unknown, index): QuoteItem => {
++      if (!isRecord(item)) {
++        throw new BadRequestException(`items[${index}] inválido`);
++      }
++      const { price, quantity } = item;
++      if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) {
++        throw new BadRequestException(
++          `items[${index}].price deve ser um número maior que zero`,
++        );
++      }
++      if (
++        typeof quantity !== 'number' ||
++        !Number.isInteger(quantity) ||
++        quantity < 1
++      ) {
++        throw new BadRequestException(
++          `items[${index}].quantity deve ser um inteiro maior ou igual a 1`,
++        );
++      }
++      return { price, quantity };
++    });
++
++    if (customerType !== 'regular' && customerType !== 'vip') {
++      throw new BadRequestException(
++        'customerType deve ser "regular" ou "vip"',
++      );
++    }
++
++    if (coupon !== undefined && coupon !== null) {
++      if (typeof coupon !== 'string' || coupon !== FIRST_COUPON) {
++        throw new BadRequestException('Cupom inválido');
++      }
++    }
++
++    return {
++      items: validItems,
++      customerType,
++      coupon: typeof coupon === 'string' ? coupon : undefined,
++    };
++  }
++}

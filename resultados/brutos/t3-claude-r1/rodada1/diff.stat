@@ -1,0 +1,9 @@
+ src/app.module.ts                     |   3 +-
+ src/orders/orders.controller.ts       |  15 +++++
+ src/orders/orders.module.ts           |   9 +++
+ src/orders/orders.service.spec.ts     | 107 ++++++++++++++++++++++++++++++++++
+ src/orders/orders.service.ts          |  54 +++++++++++++++++
+ src/orders/orders.types.ts            |  20 +++++++
+ src/orders/quote-request.validator.ts |  68 +++++++++++++++++++++
+ test/orders.e2e-spec.ts               |  50 ++++++++++++++++
+ 8 files changed, 325 insertions(+), 1 deletion(-)

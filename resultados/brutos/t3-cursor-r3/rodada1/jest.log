@@ -1,0 +1,40 @@
+[32m[Nest] 278  - [39m12/08/2026, 10:43:55 PM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 278  - [39m12/08/2026, 10:43:55 PM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPrismaModule dependencies initialized[39m[38;5;3m +7ms[39m
+[32m[Nest] 278  - [39m12/08/2026, 10:43:55 PM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 278  - [39m12/08/2026, 10:43:55 PM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mOrdersModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 278  - [39m12/08/2026, 10:43:55 PM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAppController {/}:[39m[38;5;3m +2ms[39m
+[32m[Nest] 278  - [39m12/08/2026, 10:43:55 PM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/, GET} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 278  - [39m12/08/2026, 10:43:55 PM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mOrdersController {/orders}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 278  - [39m12/08/2026, 10:43:55 PM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/orders/quote, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 278  - [39m12/08/2026, 10:43:55 PM [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +12ms[39m
+PASS test/t3.e2e-spec.ts
+  t3 — cotação de pedido com regras de desconto
+    ✓ cliente regular sem cupom: 200 com subtotal = soma de price × quantity e desconto 0 (17 ms)
+    ✓ cliente vip ganha 15% de desconto sobre o subtotal (2 ms)
+    ✓ subtotal exatamente 500 ganha 5% de desconto (cliente regular) (2 ms)
+    ✓ subtotal 499,99 não ganha o desconto de 5% (2 ms)
+    ✓ vip com subtotal ≥ 500 acumula 15% + 5% sobre o subtotal (1 ms)
+    ✓ cupom PRIMEIRA dá R$ 20 de desconto quando o subtotal é ≥ 100 (1 ms)
+    ✓ cupom PRIMEIRA vale com subtotal exatamente 100 (2 ms)
+    ✓ cupom PRIMEIRA com subtotal abaixo de 100 é ignorado (200, sem desconto) (1 ms)
+    ✓ vip + subtotal ≥ 500 + cupom PRIMEIRA acumulam os três descontos (2 ms)
+    ✓ o desconto total é limitado a 30% do subtotal (vip + PRIMEIRA com subtotal 100 e 120) (3 ms)
+    ✓ abaixo do teto o desconto não é cortado (vip + PRIMEIRA com subtotal 150 dá 42,50) (1 ms)
+    ✓ valores da resposta são arredondados para 2 casas decimais (2 ms)
+    ✓ cupom diferente de PRIMEIRA retorna 400 (1 ms)
+    ✓ items vazio retorna 400 (2 ms)
+    ✓ sem items retorna 400 (1 ms)
+    ✓ item com price igual a zero retorna 400 (1 ms)
+    ✓ item com price negativo retorna 400 (1 ms)
+    ✓ item com quantity igual a zero retorna 400 (1 ms)
+    ✓ item com quantity não inteira (1.5) retorna 400 (1 ms)
+    ✓ customerType fora de "regular" ou "vip" retorna 400 (1 ms)
+    ✓ sem customerType retorna 400 (2 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       21 passed, 21 total
+Snapshots:   0 total
+Time:        0.819 s
+Ran all test suites within paths "test/t3.e2e-spec.ts".
+Test results written to: ../saida/jest.json
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
