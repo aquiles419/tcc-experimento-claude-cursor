@@ -17,3 +17,5 @@ modelo_reportado=claude-sonnet-5-5
 correcoes=0
 medicao1_data=2026-12-08T19:50:28-0300
 medicoes=1
+git_arquivado_em=2026-12-08T20:00:28-0300
+finalizado_em=2026-12-08T20:00:28-0300

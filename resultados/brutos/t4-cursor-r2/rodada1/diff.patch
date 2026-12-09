@@ -1,0 +1,265 @@
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index c2c01bb..abae72e 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -6,3 +6,11 @@ datasource db {
+   provider = "sqlite"
+   url      = env("DATABASE_URL")
+ }
++
++model Product {
++  id        Int      @id @default(autoincrement())
++  name      String
++  category  String
++  price     Float
++  createdAt DateTime @default(now())
++}
+diff --git a/src/app.module.ts b/src/app.module.ts
+index 5921107..42043d4 100644
+--- a/src/app.module.ts
++++ b/src/app.module.ts
+@@ -2,9 +2,10 @@ import { Module } from '@nestjs/common';
+ import { AppController } from './app.controller';
+ import { AppService } from './app.service';
+ import { PrismaModule } from './prisma/prisma.module';
++import { ProductsModule } from './products/products.module';
+ 
+ @Module({
+-  imports: [PrismaModule],
++  imports: [PrismaModule, ProductsModule],
+   controllers: [AppController],
+   providers: [AppService],
+ })
+diff --git a/src/products/products.controller.ts b/src/products/products.controller.ts
+new file mode 100644
+index 0000000..0e9db25
+--- /dev/null
++++ b/src/products/products.controller.ts
+@@ -0,0 +1,21 @@
++import { Body, Controller, Get, Post, Query } from '@nestjs/common';
++import {
++  parseCreateProduct,
++  parseListProductsQuery,
++} from './products.validation';
++import { ProductsService } from './products.service';
++
++@Controller('products')
++export class ProductsController {
++  constructor(private readonly productsService: ProductsService) {}
++
++  @Post()
++  create(@Body() body: unknown) {
++    return this.productsService.create(parseCreateProduct(body));
++  }
++
++  @Get()
++  findAll(@Query() query: Record<string, unknown>) {
++    return this.productsService.findAll(parseListProductsQuery(query));
++  }
++}
+diff --git a/src/products/products.module.ts b/src/products/products.module.ts
+new file mode 100644
+index 0000000..9b00f47
+--- /dev/null
++++ b/src/products/products.module.ts
+@@ -0,0 +1,9 @@
++import { Module } from '@nestjs/common';
++import { ProductsController } from './products.controller';
++import { ProductsService } from './products.service';
++
++@Module({
++  controllers: [ProductsController],
++  providers: [ProductsService],
++})
++export class ProductsModule {}
+diff --git a/src/products/products.service.ts b/src/products/products.service.ts
+new file mode 100644
+index 0000000..8637334
+--- /dev/null
++++ b/src/products/products.service.ts
+@@ -0,0 +1,58 @@
++import { Injectable } from '@nestjs/common';
++import { Prisma } from '@prisma/client';
++import { PrismaService } from '../prisma/prisma.service';
++import { CreateProductInput, ListProductsQuery } from './products.validation';
++
++@Injectable()
++export class ProductsService {
++  constructor(private readonly prisma: PrismaService) {}
++
++  create(data: CreateProductInput) {
++    return this.prisma.product.create({ data });
++  }
++
++  async findAll(query: ListProductsQuery) {
++    const where: Prisma.ProductWhereInput = {};
++
++    if (query.search !== undefined) {
++      // No SQLite o `contains` vira LIKE, que ignora maiúsculas/minúsculas.
++      where.name = { contains: query.search };
++    }
++    if (query.category !== undefined) {
++      where.category = query.category;
++    }
++    if (query.minPrice !== undefined || query.maxPrice !== undefined) {
++      where.price = {
++        ...(query.minPrice !== undefined && { gte: query.minPrice }),
++        ...(query.maxPrice !== undefined && { lte: query.maxPrice }),
++      };
++    }
++
++    const orderBy: Prisma.ProductOrderByWithRelationInput[] = [
++      { [query.sortBy]: query.order },
++    ];
++    if (query.sortBy !== 'createdAt') {
++      orderBy.push({ createdAt: 'desc' });
++    }
++    // Desempate estável para paginação consistente.
++    orderBy.push({ id: query.order });
++
++    const [total, data] = await this.prisma.$transaction([
++      this.prisma.product.count({ where }),
++      this.prisma.product.findMany({
++        where,
++        orderBy,
++        skip: (query.page - 1) * query.limit,
++        take: query.limit,
++      }),
++    ]);
++
++    return {
++      data,
++      total,
++      page: query.page,
++      limit: query.limit,
++      totalPages: Math.ceil(total / query.limit),
++    };
++  }
++}
+diff --git a/src/products/products.validation.ts b/src/products/products.validation.ts
+new file mode 100644
+index 0000000..4b4acc1
+--- /dev/null
++++ b/src/products/products.validation.ts
+@@ -0,0 +1,121 @@
++import { BadRequestException } from '@nestjs/common';
++
++export interface CreateProductInput {
++  name: string;
++  category: string;
++  price: number;
++}
++
++export const SORT_FIELDS = ['name', 'price', 'createdAt'] as const;
++export const ORDERS = ['asc', 'desc'] as const;
++export type SortField = (typeof SORT_FIELDS)[number];
++export type SortOrder = (typeof ORDERS)[number];
++
++export interface ListProductsQuery {
++  search?: string;
++  category?: string;
++  minPrice?: number;
++  maxPrice?: number;
++  sortBy: SortField;
++  order: SortOrder;
++  page: number;
++  limit: number;
++}
++
++const MAX_LIMIT = 100;
++
++function requiredString(value: unknown, field: string): string {
++  if (typeof value !== 'string' || value.trim() === '') {
++    throw new BadRequestException(`${field} deve ser um texto não vazio`);
++  }
++  return value.trim();
++}
++
++export function parseCreateProduct(body: unknown): CreateProductInput {
++  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
++    throw new BadRequestException('Corpo da requisição inválido');
++  }
++  const { name, category, price } = body as Record<string, unknown>;
++  if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) {
++    throw new BadRequestException('price deve ser um número maior que zero');
++  }
++  return {
++    name: requiredString(name, 'name'),
++    category: requiredString(category, 'category'),
++    price,
++  };
++}
++
++function isAbsent(value: unknown): boolean {
++  return value === undefined;
++}
++
++function optionalString(value: unknown, field: string): string | undefined {
++  if (isAbsent(value) || value === '') return undefined;
++  if (typeof value !== 'string') {
++    throw new BadRequestException(`${field} inválido`);
++  }
++  return value;
++}
++
++function optionalPrice(value: unknown, field: string): number | undefined {
++  if (isAbsent(value)) return undefined;
++  if (typeof value !== 'string' || value.trim() === '') {
++    throw new BadRequestException(`${field} deve ser numérico`);
++  }
++  const n = Number(value);
++  if (!Number.isFinite(n)) {
++    throw new BadRequestException(`${field} deve ser numérico`);
++  }
++  return n;
++}
++
++function integer(
++  value: unknown,
++  field: string,
++  fallback: number,
++  max?: number,
++): number {
++  if (isAbsent(value)) return fallback;
++  if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) {
++    throw new BadRequestException(`${field} deve ser um inteiro maior que 0`);
++  }
++  const n = Number(value);
++  if (!Number.isSafeInteger(n) || n < 1) {
++    throw new BadRequestException(`${field} deve ser um inteiro maior que 0`);
++  }
++  if (max !== undefined && n > max) {
++    throw new BadRequestException(`${field} deve ser no máximo ${max}`);
++  }
++  return n;
++}
++
++function oneOf<T extends string>(
++  value: unknown,
++  field: string,
++  options: readonly T[],
++  fallback: T,
++): T {
++  if (isAbsent(value)) return fallback;
++  if (typeof value !== 'string' || !options.includes(value as T)) {
++    throw new BadRequestException(
++      `${field} deve ser um de: ${options.join(', ')}`,
++    );
++  }
++  return value as T;
++}
++
++export function parseListProductsQuery(
++  query: Record<string, unknown>,
++): ListProductsQuery {
++  return {
++    search: optionalString(query.search, 'search'),
++    category: optionalString(query.category, 'category'),
++    minPrice: optionalPrice(query.minPrice, 'minPrice'),
++    maxPrice: optionalPrice(query.maxPrice, 'maxPrice'),
++    sortBy: oneOf(query.sortBy, 'sortBy', SORT_FIELDS, 'createdAt'),
++    order: oneOf(query.order, 'order', ORDERS, 'desc'),
++    page: integer(query.page, 'page', 1),
++    limit: integer(query.limit, 'limit', 10, MAX_LIMIT),
++  };
++}

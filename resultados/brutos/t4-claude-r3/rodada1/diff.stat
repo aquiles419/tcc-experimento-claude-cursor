@@ -1,0 +1,8 @@
+ .../20261208230757_init_products/migration.sql     |  11 ++
+ prisma/migrations/migration_lock.toml              |   3 +
+ prisma/schema.prisma                               |  10 ++
+ src/app.module.ts                                  |   3 +-
+ src/products/products.controller.ts                |  17 ++
+ src/products/products.module.ts                    |   9 ++
+ src/products/products.service.ts                   | 178 +++++++++++++++++++++
+ 7 files changed, 230 insertions(+), 1 deletion(-)

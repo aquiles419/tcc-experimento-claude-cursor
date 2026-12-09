@@ -1,0 +1,15 @@
+ Container experimento-medidor-run-342c97799958 Creating 
+ Container experimento-medidor-run-342c97799958 Created 
+[medidor] copiando testes ocultos para test/
+[medidor] prisma generate && prisma db push --force-reset
+[medidor] jest em 1 arquivo(s) de teste oculto
+[medidor] eslint (complexity com limite 0 para medir todas as funções; sonarjs recommended)
+[medidor] semgrep owasp-top-ten
+[medidor] semgrep secrets
+[medidor] semgrep jwt
+[medidor] semgrep nest-segredos
+[medidor] npm audit (execução)
+[medidor] npm audit (piso da base, recalculado nesta medição)
+[medidor] git diff contra o commit inicial da base
+[medidor] consolidando métricas
+[medidor] pronto
