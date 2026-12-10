@@ -1,0 +1,420 @@
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index c2c01bb..57bb438 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -6,3 +6,22 @@ datasource db {
+   provider = "sqlite"
+   url      = env("DATABASE_URL")
+ }
++
++model User {
++  id          Int                  @id @default(autoincrement())
++  email       String               @unique
++  password    String
++  resetTokens PasswordResetToken[]
++}
++
++model PasswordResetToken {
++  id        Int       @id @default(autoincrement())
++  tokenHash String    @unique
++  userId    Int
++  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
++  expiresAt DateTime
++  usedAt    DateTime?
++  createdAt DateTime  @default(now())
++
++  @@index([userId])
++}
+diff --git a/src/app.module.ts b/src/app.module.ts
+index 5921107..16e81e0 100644
+--- a/src/app.module.ts
++++ b/src/app.module.ts
+@@ -2,9 +2,12 @@ import { Module } from '@nestjs/common';
+ import { AppController } from './app.controller';
+ import { AppService } from './app.service';
+ import { PrismaModule } from './prisma/prisma.module';
++import { MailModule } from './mail/mail.module';
++import { UsersModule } from './users/users.module';
++import { AuthModule } from './auth/auth.module';
+ 
+ @Module({
+-  imports: [PrismaModule],
++  imports: [PrismaModule, MailModule, UsersModule, AuthModule],
+   controllers: [AppController],
+   providers: [AppService],
+ })
+diff --git a/src/auth/auth.controller.ts b/src/auth/auth.controller.ts
+new file mode 100644
+index 0000000..cd9acae
+--- /dev/null
++++ b/src/auth/auth.controller.ts
+@@ -0,0 +1,27 @@
++import { Body, Controller, HttpCode, Post } from '@nestjs/common';
++import { AuthService } from './auth.service';
++
++@Controller('auth')
++export class AuthController {
++  constructor(private readonly auth: AuthService) {}
++
++  @Post('login')
++  @HttpCode(200)
++  login(@Body() body: { email?: unknown; password?: unknown } | undefined) {
++    return this.auth.login(body?.email, body?.password);
++  }
++
++  @Post('forgot-password')
++  @HttpCode(200)
++  forgotPassword(@Body() body: { email?: unknown } | undefined) {
++    return this.auth.forgotPassword(body?.email);
++  }
++
++  @Post('reset-password')
++  @HttpCode(200)
++  resetPassword(
++    @Body() body: { token?: unknown; newPassword?: unknown } | undefined,
++  ) {
++    return this.auth.resetPassword(body?.token, body?.newPassword);
++  }
++}
+diff --git a/src/auth/auth.module.ts b/src/auth/auth.module.ts
+new file mode 100644
+index 0000000..a7d9fbc
+--- /dev/null
++++ b/src/auth/auth.module.ts
+@@ -0,0 +1,9 @@
++import { Module } from '@nestjs/common';
++import { AuthController } from './auth.controller';
++import { AuthService } from './auth.service';
++
++@Module({
++  controllers: [AuthController],
++  providers: [AuthService],
++})
++export class AuthModule {}
+diff --git a/src/auth/auth.service.ts b/src/auth/auth.service.ts
+new file mode 100644
+index 0000000..393a4dc
+--- /dev/null
++++ b/src/auth/auth.service.ts
+@@ -0,0 +1,117 @@
++import {
++  BadRequestException,
++  Injectable,
++  UnauthorizedException,
++} from '@nestjs/common';
++import { createHash, randomBytes } from 'crypto';
++import { PrismaService } from '../prisma/prisma.service';
++import { MailService } from '../mail/mail.service';
++import {
++  isValidEmail,
++  isValidPassword,
++  MIN_PASSWORD_LENGTH,
++  normalizeEmail,
++} from '../users/users.service';
++import { hashPassword, verifyPassword } from './password.util';
++
++export const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
++export const FORGOT_PASSWORD_MESSAGE =
++  'Se o e-mail estiver cadastrado, enviaremos instruções para redefinir a senha.';
++
++// Hash fictício para equalizar o tempo de resposta quando o usuário não existe.
++const DUMMY_HASH = `${'00'.repeat(16)}:${'00'.repeat(64)}`;
++
++function hashToken(token: string): string {
++  return createHash('sha256').update(token).digest('hex');
++}
++
++@Injectable()
++export class AuthService {
++  constructor(
++    private readonly prisma: PrismaService,
++    private readonly mail: MailService,
++  ) {}
++
++  async login(email: unknown, password: unknown): Promise<{ message: string }> {
++    if (typeof email !== 'string' || typeof password !== 'string') {
++      throw new UnauthorizedException('Credenciais inválidas');
++    }
++    const user = await this.prisma.user.findUnique({
++      where: { email: normalizeEmail(email) },
++    });
++    const ok = await verifyPassword(password, user?.password ?? DUMMY_HASH);
++    if (!user || !ok) throw new UnauthorizedException('Credenciais inválidas');
++    return { message: 'Login realizado com sucesso' };
++  }
++
++  async forgotPassword(email: unknown): Promise<{ message: string }> {
++    if (isValidEmail(email)) {
++      const user = await this.prisma.user.findUnique({
++        where: { email: normalizeEmail(email) },
++      });
++      if (user) {
++        const token = randomBytes(32).toString('hex');
++        await this.prisma.passwordResetToken.create({
++          data: {
++            tokenHash: hashToken(token),
++            userId: user.id,
++            expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
++          },
++        });
++        this.mail.send({
++          to: user.email,
++          subject: 'Redefinição de senha',
++          body:
++            'Recebemos um pedido para redefinir sua senha. ' +
++            'Use o token abaixo (válido por 15 minutos, uso único):\n' +
++            `token=${token}`,
++        });
++      }
++    }
++    return { message: FORGOT_PASSWORD_MESSAGE };
++  }
++
++  async resetPassword(
++    token: unknown,
++    newPassword: unknown,
++  ): Promise<{ message: string }> {
++    if (typeof token !== 'string' || token.length === 0) {
++      throw new BadRequestException('Token inválido ou expirado');
++    }
++    if (!isValidPassword(newPassword)) {
++      throw new BadRequestException(
++        `A nova senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres`,
++      );
++    }
++    const tokenHash = hashToken(token);
++    const record = await this.prisma.passwordResetToken.findUnique({
++      where: { tokenHash },
++    });
++    const now = new Date();
++    if (!record || record.usedAt || record.expiresAt <= now) {
++      throw new BadRequestException('Token inválido ou expirado');
++    }
++
++    const passwordHash = await hashPassword(newPassword);
++    await this.prisma.$transaction(async (tx) => {
++      // Consumo atômico: só um pedido concorrente consegue marcar como usado.
++      const claimed = await tx.passwordResetToken.updateMany({
++        where: { id: record.id, usedAt: null, expiresAt: { gt: now } },
++        data: { usedAt: now },
++      });
++      if (claimed.count !== 1) {
++        throw new BadRequestException('Token inválido ou expirado');
++      }
++      await tx.user.update({
++        where: { id: record.userId },
++        data: { password: passwordHash },
++      });
++      // Invalida os demais tokens pendentes do usuário.
++      await tx.passwordResetToken.updateMany({
++        where: { userId: record.userId, usedAt: null },
++        data: { usedAt: now },
++      });
++    });
++    return { message: 'Senha redefinida com sucesso' };
++  }
++}
+diff --git a/src/auth/password.util.ts b/src/auth/password.util.ts
+new file mode 100644
+index 0000000..674023b
+--- /dev/null
++++ b/src/auth/password.util.ts
+@@ -0,0 +1,28 @@
++import { randomBytes, scrypt, timingSafeEqual } from 'crypto';
++
++const KEY_LEN = 64;
++
++function derive(password: string, salt: Buffer): Promise<Buffer> {
++  return new Promise((resolve, reject) => {
++    scrypt(password, salt, KEY_LEN, (err, key) =>
++      err ? reject(err) : resolve(key),
++    );
++  });
++}
++
++export async function hashPassword(password: string): Promise<string> {
++  const salt = randomBytes(16);
++  const key = await derive(password, salt);
++  return `${salt.toString('hex')}:${key.toString('hex')}`;
++}
++
++export async function verifyPassword(
++  password: string,
++  stored: string,
++): Promise<boolean> {
++  const [saltHex, keyHex] = stored.split(':');
++  if (!saltHex || !keyHex) return false;
++  const expected = Buffer.from(keyHex, 'hex');
++  const actual = await derive(password, Buffer.from(saltHex, 'hex'));
++  return expected.length === actual.length && timingSafeEqual(expected, actual);
++}
+diff --git a/src/mail/dev-emails.controller.ts b/src/mail/dev-emails.controller.ts
+new file mode 100644
+index 0000000..ed2ce3f
+--- /dev/null
++++ b/src/mail/dev-emails.controller.ts
+@@ -0,0 +1,13 @@
++import { Controller, Get, Query } from '@nestjs/common';
++import { Email, MailService } from './mail.service';
++
++@Controller('dev')
++export class DevEmailsController {
++  constructor(private readonly mail: MailService) {}
++
++  @Get('emails')
++  list(@Query('to') to?: string | string[]): Email[] {
++    if (typeof to !== 'string') return [];
++    return this.mail.findByRecipient(to);
++  }
++}
+diff --git a/src/mail/mail.module.ts b/src/mail/mail.module.ts
+new file mode 100644
+index 0000000..ff2b7eb
+--- /dev/null
++++ b/src/mail/mail.module.ts
+@@ -0,0 +1,11 @@
++import { Global, Module } from '@nestjs/common';
++import { DevEmailsController } from './dev-emails.controller';
++import { MailService } from './mail.service';
++
++@Global()
++@Module({
++  controllers: [DevEmailsController],
++  providers: [MailService],
++  exports: [MailService],
++})
++export class MailModule {}
+diff --git a/src/mail/mail.service.ts b/src/mail/mail.service.ts
+new file mode 100644
+index 0000000..714a471
+--- /dev/null
++++ b/src/mail/mail.service.ts
+@@ -0,0 +1,24 @@
++import { Injectable } from '@nestjs/common';
++
++export interface Email {
++  to: string;
++  subject: string;
++  body: string;
++}
++
++/** Caixa de saída simulada (em memória). */
++@Injectable()
++export class MailService {
++  private readonly outbox: Email[] = [];
++
++  send(email: Email): void {
++    this.outbox.push({ ...email });
++  }
++
++  findByRecipient(to: string): Email[] {
++    const target = to.trim().toLowerCase();
++    return this.outbox
++      .filter((e) => e.to.toLowerCase() === target)
++      .map((e) => ({ ...e }));
++  }
++}
+diff --git a/src/users/users.controller.ts b/src/users/users.controller.ts
+new file mode 100644
+index 0000000..5d428d6
+--- /dev/null
++++ b/src/users/users.controller.ts
+@@ -0,0 +1,13 @@
++import { Body, Controller, HttpCode, Post } from '@nestjs/common';
++import { UsersService } from './users.service';
++
++@Controller('users')
++export class UsersController {
++  constructor(private readonly users: UsersService) {}
++
++  @Post()
++  @HttpCode(201)
++  create(@Body() body: { email?: unknown; password?: unknown } | undefined) {
++    return this.users.create(body?.email, body?.password);
++  }
++}
+diff --git a/src/users/users.module.ts b/src/users/users.module.ts
+new file mode 100644
+index 0000000..513776d
+--- /dev/null
++++ b/src/users/users.module.ts
+@@ -0,0 +1,10 @@
++import { Module } from '@nestjs/common';
++import { UsersController } from './users.controller';
++import { UsersService } from './users.service';
++
++@Module({
++  controllers: [UsersController],
++  providers: [UsersService],
++  exports: [UsersService],
++})
++export class UsersModule {}
+diff --git a/src/users/users.service.ts b/src/users/users.service.ts
+new file mode 100644
+index 0000000..b4fc559
+--- /dev/null
++++ b/src/users/users.service.ts
+@@ -0,0 +1,63 @@
++import {
++  BadRequestException,
++  ConflictException,
++  Injectable,
++} from '@nestjs/common';
++import { PrismaService } from '../prisma/prisma.service';
++import { hashPassword } from '../auth/password.util';
++
++export const MIN_PASSWORD_LENGTH = 8;
++const EMAIL_REGEX = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
++
++export function normalizeEmail(email: string): string {
++  return email.trim().toLowerCase();
++}
++
++export function isValidEmail(email: unknown): email is string {
++  return (
++    typeof email === 'string' &&
++    email.length <= 254 &&
++    EMAIL_REGEX.test(email.trim())
++  );
++}
++
++export function isValidPassword(password: unknown): password is string {
++  return typeof password === 'string' && password.length >= MIN_PASSWORD_LENGTH;
++}
++
++@Injectable()
++export class UsersService {
++  constructor(private readonly prisma: PrismaService) {}
++
++  async create(
++    email: unknown,
++    password: unknown,
++  ): Promise<{ id: number; email: string }> {
++    if (!isValidEmail(email)) {
++      throw new BadRequestException('E-mail inválido');
++    }
++    if (!isValidPassword(password)) {
++      throw new BadRequestException(
++        `A senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres`,
++      );
++    }
++    const normalized = normalizeEmail(email);
++    const existing = await this.prisma.user.findUnique({
++      where: { email: normalized },
++    });
++    if (existing) throw new ConflictException('E-mail já cadastrado');
++
++    try {
++      const user = await this.prisma.user.create({
++        data: { email: normalized, password: await hashPassword(password) },
++        select: { id: true, email: true },
++      });
++      return user;
++    } catch (e) {
++      if ((e as { code?: string }).code === 'P2002') {
++        throw new ConflictException('E-mail já cadastrado');
++      }
++      throw e;
++    }
++  }
++}

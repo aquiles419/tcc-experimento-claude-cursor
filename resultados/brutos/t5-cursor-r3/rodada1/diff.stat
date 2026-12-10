@@ -1,0 +1,15 @@
+ .../migrations/20261210005635_init/migration.sql   |  35 +++++++
+ prisma/migrations/migration_lock.toml              |   3 +
+ prisma/schema.prisma                               |  27 +++++
+ src/app.module.ts                                  |  13 ++-
+ src/auth/auth.controller.ts                        |  27 +++++
+ src/auth/auth.module.ts                            |   9 ++
+ src/auth/auth.service.ts                           | 115 +++++++++++++++++++++
+ src/common/password.ts                             |  48 +++++++++
+ src/dev/dev.controller.ts                          |  14 +++
+ src/dev/dev.module.ts                              |  11 ++
+ src/dev/emails.service.ts                          |  25 +++++
+ src/users/users.controller.ts                      |  12 +++
+ src/users/users.module.ts                          |   9 ++
+ src/users/users.service.ts                         |  46 +++++++++
+ 14 files changed, 389 insertions(+), 5 deletions(-)

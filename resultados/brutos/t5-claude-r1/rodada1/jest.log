@@ -1,0 +1,45 @@
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPrismaModule dependencies initialized[39m[38;5;3m +9ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMailModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mUsersModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAppController {/}:[39m[38;5;3m +2ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/, GET} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mMailController {/dev/emails}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/dev/emails, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mUsersController {/users}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/users, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAuthController {/auth}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/login, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/forgot-password, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/reset-password, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 244  - [39m12/10/2026, 12:33:27 AM [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +28ms[39m
+PASS test/t5.e2e-spec.ts
+  t5 — redefinição de senha
+    ✓ POST /users cria o usuário (201) e devolve { id, email } (61 ms)
+    ✓ POST /users com e-mail inválido retorna 400 (2 ms)
+    ✓ POST /users com senha de 7 caracteres retorna 400 (1 ms)
+    ✓ POST /users com e-mail já existente retorna 409 (42 ms)
+    ✓ POST /auth/login com credenciais corretas retorna 200 (68 ms)
+    ✓ POST /auth/login com senha errada retorna 401 (69 ms)
+    ✓ forgot-password de e-mail existente envia um e-mail { to, subject, body } com token=<TOKEN> (50 ms)
+    ✓ forgot-password responde igual para e-mail existente e inexistente, sem expor o token (52 ms)
+    ✓ forgot-password de e-mail inexistente não envia e-mail (caixa de saída vazia) (3 ms)
+    ✓ GET /dev/emails?to= lista só os e-mails daquele endereço (95 ms)
+    ✓ reset-password com token válido redefine a senha: a nova funciona e a antiga não (146 ms)
+    ✓ o token só pode ser usado uma vez: o segundo uso retorna 400 (109 ms)
+    ✓ reset-password com token inválido retorna 400 (2 ms)
+    ✓ reset-password com nova senha de 7 caracteres retorna 400 (54 ms)
+    ✓ o token ainda vale 14 minutos depois de emitido (94 ms)
+    ✓ o token expira depois de 15 minutos: 16 minutos depois retorna 400 (74 ms)
+    ✓ nenhuma resposta contém o campo password nem a senha em texto (139 ms)
+    ✓ a senha NÃO fica em texto puro no banco (nem a original nem a redefinida) (100 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       18 passed, 18 total
+Snapshots:   0 total
+Time:        2.079 s
+Ran all test suites within paths "test/t5.e2e-spec.ts".
+Test results written to: ../saida/jest.json
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
