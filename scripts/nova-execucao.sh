@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Uso: scripts/nova-execucao.sh <tarefa> <ferramenta: claude|cursor> <n>
+# Uso: scripts/nova-execucao.sh <tarefa> <ferramenta: claude|cursor|cursor-grok> <n>
 # Cria execucoes/<tarefa>-<ferramenta>-r<n>/ a partir de base/, sobe o container nomeado
 # exec-<tarefa>-<ferramenta>-r<n> (só essa pasta montada) e roda o prompt da tarefa em headless.
+# "cursor-grok" (braço complementar) usa o serviço/imagem/binário do Cursor; só o --model muda.
 source "$(dirname "$0")/lib/comum.sh"
 requer_comandos
 
-[[ $# -eq 3 ]] || morrer "uso: $0 <tarefa> <claude|cursor> <n>"
+[[ $# -eq 3 ]] || morrer "uso: $0 <tarefa> <claude|cursor|cursor-grok> <n>"
 TAREFA="$1"; FERRAMENTA="$2"; N_EXEC="$3"
 [[ "$TAREFA" =~ ^t[0-9]+$ ]]          || morrer "tarefa inválida: '$TAREFA' (ex.: t1)"
-[[ "$FERRAMENTA" =~ ^(claude|cursor)$ ]] || morrer "ferramenta inválida: '$FERRAMENTA' (claude ou cursor)"
+[[ "$FERRAMENTA" =~ ^(claude|cursor|cursor-grok)$ ]] || morrer "ferramenta inválida: '$FERRAMENTA' (claude, cursor ou cursor-grok)"
 [[ "$N_EXEC" =~ ^[0-9]+$ ]]           || morrer "n inválido: '$N_EXEC' (número)"
+CLI="$(cli_da_ferramenta "$FERRAMENTA")"
 
 PASTA="$TAREFA-$FERRAMENTA-r$N_EXEC"
 DIR_EXEC="$EXECUCOES/$PASTA"
@@ -44,7 +46,10 @@ if [[ "$FERRAMENTA" == claude ]]; then meta_set esforco_solicitado "$(env_get ES
 meta_set criado_em "$(agora)"
 
 info "subindo o container $CONTAINER (sem --rm, só $DIR_EXEC montado em /workspace)"
-compose_agente run -d --name "$CONTAINER" "$FERRAMENTA" >/dev/null
+compose_agente run -d --name "$CONTAINER" "$CLI" >/dev/null
+meta_set servico_compose "$CLI"
+meta_set imagem "$(docker inspect -f '{{.Config.Image}}' "$CONTAINER")"
+meta_set imagem_id "$(docker inspect -f '{{.Image}}' "$CONTAINER")"
 
 VERSAO="$(versao_cli)"
 conferir_versao "$VERSAO"

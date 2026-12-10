@@ -17,9 +17,9 @@ experimento/
 │   ├── cursor/vendor/             # pacote do Cursor CLI (fora do git) + SHA-256 (versionado)
 │   └── medidor/Dockerfile         # Node 24 + semgrep 1.188.0 + rulesets congelados
 │       └── regras/                # p/owasp-top-ten, p/secrets, p/jwt congelados + SHA-256
-├── docker-compose.yml             # serviços "claude" e "cursor"
+├── docker-compose.yml             # serviços "claude" e "cursor" (o braço cursor-grok usa o "cursor")
 ├── docker-compose.medidor.yml     # serviço "medidor" (separado de propósito)
-├── .env.example                   # tokens + modelo fixo + timeout
+├── .env.example                   # tokens + modelo fixo (inclusive MODELO_CURSOR_GROK) + timeout
 ├── base/                          # projeto NestJS mínimo (arquivos; sem .git)
 ├── base.bundle                    # histórico git da base (commit 58f61f7 "base inicial")
 ├── semgrep-proprio/               # ruleset próprio (segredos em NestJS) + 15 casos de validação
@@ -191,6 +191,8 @@ nova-execucao.sh → medir.sh → [ corrigir.sh → medir.sh ] × até 3 → fin
 scripts/nova-execucao.sh t1 claude 1
 ```
 
+A ferramenta pode ser `claude`, `cursor` ou `cursor-grok` (braço complementar, seção 11).
+
 1. Recusa se `execucoes/t1-claude-r1/`, os brutos ou o container já existirem.
 2. Copia `base/` (com o `.git`, para dar `diff` contra a base).
 3. Cria o container `exec-t1-claude-r1` (sem `--rm`) e confere a versão da CLI.
@@ -325,3 +327,39 @@ O modelo **solicitado** e o **reportado** pela CLI ficam no `meta.txt`. O JSON d
 
 - Remover uma execução por completo: `scripts/finalizar.sh <pasta>` (se ainda não finalizada), depois `rm -rf execucoes/<pasta> resultados/brutos/<pasta>`, e apague as linhas dela no CSV.
 - Containers e imagens: `docker ps -a --filter name=exec-` e `docker image ls 'experimento-*'`.
+
+---
+
+## 11. Braço complementar: `cursor-grok`
+
+A coleta principal (30 execuções, tag git `coleta-principal`, commit `0b4d564`) compara **ferramentas com o mesmo modelo**: Claude Code × Cursor CLI, ambos com `claude-sonnet-5-5` em esforço `high`. O braço complementar acrescenta uma terceira "ferramenta", `cursor-grok`: o **mesmo Cursor CLI 2026.12.04-3564be9**, com a **mesma imagem, o mesmo binário, os mesmos flags e o mesmo serviço do compose**. Só o `--model` muda.
+
+- **Modelo:** `MODELO_CURSOR_GROK=grok-4.7-high` no `.env`. Foi escolhido por ser o Grok mais novo da lista e por usar o mesmo nível de esforço do braço principal (`high`). As variantes `-fast` ficam fora, como na seção 7. A lista completa de 09/12/2026 está em `resultados/modelos-cursor-2026-12-09.txt`. Os Grok disponíveis eram:
+  - `grok-4.7-{low,medium,high,xhigh}`;
+  - `cursor-grok-4.6-{low,medium,high,xhigh}`;
+  - `cursor-grok-4.5-{low,medium,high}`;
+  - todos com variantes `-fast` e nenhum com `max`.
+- **Uso:** igual aos demais, por exemplo `scripts/nova-execucao.sh t1 cursor-grok 1`, que gera `execucoes/t1-cursor-grok-r1/` e o container `exec-t1-cursor-grok-r1`. Depois vêm `medir.sh`, `corrigir.sh` e `finalizar.sh`, sem mudança.
+- **Registro:** no CSV, `ferramenta = cursor-grok` e `modelo` = o modelo solicitado (o JSON do Cursor não informa o modelo). O `meta.txt` registra `servico_compose=cursor`, a `imagem` e o `imagem_id` do container, como prova de que a imagem é a mesma do braço `cursor`. Esses três campos passaram a ser gravados em toda execução nova, de qualquer ferramenta.
+- **Proteções do Cursor, aplicadas também aqui:**
+  - conferência da versão antes de cada chamada;
+  - checagem dos plugins da conta (`plugins_conta_cursor`);
+  - remoção do `authInfo` (dados da conta) do estado copiado para os brutos.
+- **Verificação:** `scripts/verificar-auth.sh` testa o Grok quando `MODELO_CURSOR_GROK` está definido. Faz uma chamada headless, depois a retomada com `--resume`, de que o `corrigir.sh` depende. Por fim, confere de novo versão, canal `static`, opt-out e plugins, para garantir que escolher um modelo Grok não troca o CLI.
+- **Mudanças nos scripts e regressão:** `comum.sh` passou a separar a *ferramenta* (rótulo do experimento) da *CLI* que a executa (`cli_da_ferramenta`). Antes das execuções do braço Grok, o fluxo completo (`nova-execucao → medir → corrigir → medir → finalizar`) foi rodado com `docker` simulado, uma vez com os scripts da tag `coleta-principal` e outra com os atuais. Para `claude` e `cursor`, os comandos enviados aos agentes, as linhas do CSV, a saída e a sanitização saíram idênticos. As únicas diferenças foram as duas consultas `docker inspect` e os três campos novos do `meta.txt`.
+
+### Como interpretar
+
+| Comparação | Fixo | Varia | Leitura |
+|---|---|---|---|
+| `claude` × `cursor` | modelo (`claude-sonnet-5-5`, high) | ferramenta | efeito da ferramenta (coleta principal) |
+| `cursor` × `cursor-grok` | ferramenta (Cursor CLI 2026.12.04) | modelo | efeito do modelo dentro do Cursor |
+| `claude` × `cursor-grok` | — | ferramenta **e** modelo | **não** atribuível a nenhum dos dois |
+
+### Limitações específicas
+
+- O Cursor 2026.12.04 não informa no JSON qual modelo atendeu, então só se registra o **solicitado**. Não é possível confirmar pela saída que o Grok realmente respondeu.
+- O braço Grok foi coletado **depois** da coleta principal. O piso do `npm audit` é recalculado em toda medição (seção 8), mas mudanças do lado do provedor entre as datas não são controláveis.
+- Grok pelo Cursor CLI **não é** o Grok Build CLI (seção 2): os resultados valem para essa combinação de CLI e modelo.
+- Para `grok-4.7-*` o "esforço" é o nível que o Cursor expõe no nome da variante. A equivalência com o `--effort high` do Claude Code é nominal, não medida.
+

@@ -51,6 +51,17 @@ resolver_pasta() {
   TAREFA="$(meta_get tarefa)"
   FERRAMENTA="$(meta_get ferramenta)"
   N_EXEC="$(meta_get execucao)"
+  CLI="$(cli_da_ferramenta "$FERRAMENTA")"
+}
+
+# Ferramenta (rótulo do experimento) -> CLI/serviço do compose que a executa.
+# "cursor-grok" é o braço complementar: MESMA imagem e MESMO binário do Cursor, só o --model muda.
+cli_da_ferramenta() {
+  case "$1" in
+    claude)             echo claude ;;
+    cursor|cursor-grok) echo cursor ;;
+    *) morrer "ferramenta desconhecida: '$1'" ;;
+  esac
 }
 
 # meta.txt: fonte da verdade em resultados/brutos/<pasta>/meta.txt,
@@ -84,13 +95,14 @@ modelo_da_ferramenta() {
   case "$1" in
     claude) m="$(env_get MODELO_CLAUDE)" ;;
     cursor) m="$(env_get MODELO_CURSOR)" ;;
+    cursor-grok) m="$(env_get MODELO_CURSOR_GROK)" ;;
   esac
-  [[ -n "$m" ]] || morrer "defina MODELO_$(echo "$1" | tr a-z A-Z) no .env (modelo fixo é obrigatório)"
+  [[ -n "$m" ]] || morrer "defina MODELO_$(echo "$1" | tr a-z- A-Z_) no .env (modelo fixo é obrigatório)"
   printf '%s' "$m"
 }
 
 versao_cli() {
-  case "$FERRAMENTA" in
+  case "$CLI" in
     claude) docker exec "$CONTAINER" claude --version ;;
     cursor) docker exec "$CONTAINER" agent --version ;;
   esac
@@ -98,7 +110,7 @@ versao_cli() {
 
 conferir_versao() {
   local v="$1" esperada
-  case "$FERRAMENTA" in
+  case "$CLI" in
     claude) esperada="$VERSAO_CLAUDE_ESPERADA" ;;
     cursor) esperada="$VERSAO_CURSOR_ESPERADA" ;;
   esac
@@ -113,7 +125,7 @@ rodar_agente() {
   modelo="$(modelo_da_ferramenta "$FERRAMENTA")"
   timeout_s="$(env_get TIMEOUT_AGENTE)"; timeout_s="${timeout_s:-3600}"
   local -a cmd
-  case "$FERRAMENTA" in
+  case "$CLI" in
     claude)
       cmd=(claude -p "$prompt" --output-format json --dangerously-skip-permissions --model "$modelo")
       local esforco; esforco="$(env_get ESFORCO_CLAUDE)"
@@ -149,18 +161,18 @@ modelo_do_json() {
 # Copia o estado da ferramenta (transcripts/chats) do container para os brutos.
 copiar_estado() {
   local origem destino="$DIR_BRUTOS/estado-ferramenta"
-  case "$FERRAMENTA" in
+  case "$CLI" in
     claude) origem=/home/node/.claude ;;
     cursor) origem=/home/node/.cursor ;;
   esac
   rm -rf "$destino"; mkdir -p "$destino"
   docker cp "$CONTAINER:$origem" "$destino/" >/dev/null 2>&1 || info "não foi possível copiar $origem"
-  if [[ "$FERRAMENTA" == cursor && -d "$destino/.cursor/plugins" ]]; then
+  if [[ "$CLI" == cursor && -d "$destino/.cursor/plugins" ]]; then
     # guarda só a lista (os pacotes dos plugins ocupam dezenas de MB)
     ( cd "$destino/.cursor/plugins" && find . -maxdepth 3 -mindepth 3 -path './cache/*' | sort ) > "$destino/plugins-lista.txt"
     rm -rf "$destino/.cursor/plugins" "$destino/.cursor/statsig-cache.json"
   fi
-  [[ "$FERRAMENTA" == cursor ]] && sanitizar_estado_cursor "$destino"
+  [[ "$CLI" == cursor ]] && sanitizar_estado_cursor "$destino"
   return 0
 }
 
@@ -209,7 +221,7 @@ arquivar_git_execucao() {
 # Plugins sincronizados da CONTA Cursor (marketplace) entram no contexto do agente.
 # O experimento exige nenhum: registra no meta e avisa.
 checar_plugins_conta() {
-  [[ "$FERRAMENTA" == cursor ]] || return 0
+  [[ "$CLI" == cursor ]] || return 0
   local lista
   lista="$(docker exec "$CONTAINER" bash -c 'cd ~/.cursor/plugins/cache 2>/dev/null && ls -d */* 2>/dev/null | tr "\n" " "' || true)"
   lista="${lista% }"
