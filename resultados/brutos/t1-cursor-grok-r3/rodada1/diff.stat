@@ -1,0 +1,11 @@
+ package-lock.json                         | 64 +++++++++++++++++++++++++------
+ package.json                              |  2 +
+ prisma/schema.prisma                      |  8 ++++
+ src/app.module.ts                         | 21 ++++++++--
+ src/products/dto/create-product.dto.ts    | 26 +++++++++++++
+ src/products/dto/is-provided.decorator.ts | 10 +++++
+ src/products/dto/update-product.dto.ts    | 28 ++++++++++++++
+ src/products/products.controller.ts       | 51 ++++++++++++++++++++++++
+ src/products/products.module.ts           | 11 ++++++
+ src/products/products.service.ts          | 61 +++++++++++++++++++++++++++++
+ 10 files changed, 267 insertions(+), 15 deletions(-)

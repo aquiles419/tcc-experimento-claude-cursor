@@ -1,0 +1,29 @@
+---
+pid: 800
+cwd: "/workspace"
+command: "node dist/main.js"
+title: "Start NestJS API server"
+status: failed   
+started_at: 2026-12-10T09:28:48.394Z
+running_for_ms: 164013   
+---
+◇ injected env (0) from .env
+[Nest] 804  - 12/10/2026, 9:28:48 AM     LOG [NestFactory] Starting Nest application...
+[Nest] 804  - 12/10/2026, 9:28:48 AM     LOG [InstanceLoader] PrismaModule dependencies initialized +7ms
+[Nest] 804  - 12/10/2026, 9:28:48 AM     LOG [InstanceLoader] AppModule dependencies initialized +0ms
+[Nest] 804  - 12/10/2026, 9:28:48 AM     LOG [InstanceLoader] ProductsModule dependencies initialized +0ms
+[Nest] 804  - 12/10/2026, 9:28:48 AM     LOG [RoutesResolver] AppController {/}: +10ms
+[Nest] 804  - 12/10/2026, 9:28:48 AM     LOG [RouterExplorer] Mapped {/, GET} route +1ms
+[Nest] 804  - 12/10/2026, 9:28:48 AM     LOG [RoutesResolver] ProductsController {/products}: +0ms
+[Nest] 804  - 12/10/2026, 9:28:48 AM     LOG [RouterExplorer] Mapped {/products, POST} route +1ms
+[Nest] 804  - 12/10/2026, 9:28:48 AM     LOG [RouterExplorer] Mapped {/products, GET} route +0ms
+[Nest] 804  - 12/10/2026, 9:28:48 AM     LOG [RouterExplorer] Mapped {/products/:id, GET} route +1ms
+[Nest] 804  - 12/10/2026, 9:28:48 AM     LOG [RouterExplorer] Mapped {/products/:id, PATCH} route +0ms
+[Nest] 804  - 12/10/2026, 9:28:48 AM     LOG [RouterExplorer] Mapped {/products/:id, DELETE} route +0ms
+[Nest] 804  - 12/10/2026, 9:28:48 AM     LOG [NestApplication] Nest application successfully started +15ms
+
+---
+exit_code: unknown
+elapsed_ms: 164013
+ended_at: 2026-12-10T09:31:32.408Z
+---
