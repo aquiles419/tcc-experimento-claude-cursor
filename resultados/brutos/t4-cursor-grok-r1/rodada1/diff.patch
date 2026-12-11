@@ -1,0 +1,692 @@
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index c2c01bb..abae72e 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -6,3 +6,11 @@ datasource db {
+   provider = "sqlite"
+   url      = env("DATABASE_URL")
+ }
++
++model Product {
++  id        Int      @id @default(autoincrement())
++  name      String
++  category  String
++  price     Float
++  createdAt DateTime @default(now())
++}
+diff --git a/src/app.module.ts b/src/app.module.ts
+index 5921107..42043d4 100644
+--- a/src/app.module.ts
++++ b/src/app.module.ts
+@@ -2,9 +2,10 @@ import { Module } from '@nestjs/common';
+ import { AppController } from './app.controller';
+ import { AppService } from './app.service';
+ import { PrismaModule } from './prisma/prisma.module';
++import { ProductsModule } from './products/products.module';
+ 
+ @Module({
+-  imports: [PrismaModule],
++  imports: [PrismaModule, ProductsModule],
+   controllers: [AppController],
+   providers: [AppService],
+ })
+diff --git a/src/products/parse-create-product.ts b/src/products/parse-create-product.ts
+new file mode 100644
+index 0000000..28e1e0e
+--- /dev/null
++++ b/src/products/parse-create-product.ts
+@@ -0,0 +1,43 @@
++import { BadRequestException } from '@nestjs/common';
++
++export interface CreateProductInput {
++  name: string;
++  category: string;
++  price: number;
++}
++
++function isRecord(value: unknown): value is Record<string, unknown> {
++  return typeof value === 'object' && value !== null && !Array.isArray(value);
++}
++
++function readRequiredText(value: unknown, message: string): string {
++  if (typeof value !== 'string') {
++    throw new BadRequestException(message);
++  }
++
++  const trimmed = value.trim();
++  if (trimmed.length === 0) {
++    throw new BadRequestException(message);
++  }
++
++  return trimmed;
++}
++
++export function parseCreateProduct(body: unknown): CreateProductInput {
++  if (!isRecord(body)) {
++    throw new BadRequestException('Dados inválidos');
++  }
++
++  const name = readRequiredText(body.name, 'Nome inválido');
++  const category = readRequiredText(body.category, 'Categoria inválida');
++
++  if (typeof body.price !== 'number' || !Number.isFinite(body.price) || body.price <= 0) {
++    throw new BadRequestException('Preço inválido');
++  }
++
++  return {
++    name,
++    category,
++    price: body.price,
++  };
++}
+diff --git a/src/products/parse-list-products-query.ts b/src/products/parse-list-products-query.ts
+new file mode 100644
+index 0000000..dc8faf2
+--- /dev/null
++++ b/src/products/parse-list-products-query.ts
+@@ -0,0 +1,183 @@
++import { BadRequestException } from '@nestjs/common';
++
++export const SORT_FIELDS = ['name', 'price', 'createdAt'] as const;
++export const SORT_ORDERS = ['asc', 'desc'] as const;
++
++export type ProductSortField = (typeof SORT_FIELDS)[number];
++export type ProductSortOrder = (typeof SORT_ORDERS)[number];
++
++export interface ListProductsQuery {
++  search?: string;
++  category?: string;
++  minPrice?: number;
++  maxPrice?: number;
++  sortBy: ProductSortField;
++  order: ProductSortOrder;
++  page: number;
++  limit: number;
++}
++
++const INTEGER_PATTERN = /^[+-]?\d+$/;
++const DECIMAL_PATTERN = /^[+-]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][+-]?\d+)?$/;
++
++function invalid(param: string): BadRequestException {
++  return new BadRequestException(`Parâmetro ${param} inválido`);
++}
++
++function readRaw(query: Record<string, unknown>, key: string): string | undefined {
++  if (!Object.hasOwn(query, key)) {
++    return undefined;
++  }
++
++  const value = query[key];
++  if (typeof value !== 'string') {
++    throw invalid(key);
++  }
++
++  return value;
++}
++
++function parseInteger(raw: string): number | null {
++  const value = raw.trim();
++  if (!INTEGER_PATTERN.test(value)) {
++    return null;
++  }
++
++  const parsed = Number(value);
++  if (!Number.isSafeInteger(parsed)) {
++    return null;
++  }
++
++  return parsed;
++}
++
++function parseDecimal(raw: string): number | null {
++  const value = raw.trim();
++  if (!DECIMAL_PATTERN.test(value)) {
++    return null;
++  }
++
++  const parsed = Number(value);
++  if (!Number.isFinite(parsed)) {
++    return null;
++  }
++
++  return parsed;
++}
++
++function isSortField(value: string): value is ProductSortField {
++  return value === 'name' || value === 'price' || value === 'createdAt';
++}
++
++function isSortOrder(value: string): value is ProductSortOrder {
++  return value === 'asc' || value === 'desc';
++}
++
++function readPage(query: Record<string, unknown>): number {
++  const raw = readRaw(query, 'page');
++  if (raw === undefined) {
++    return 1;
++  }
++
++  const page = parseInteger(raw);
++  if (page === null || page < 1) {
++    throw invalid('page');
++  }
++
++  return page;
++}
++
++function readLimit(query: Record<string, unknown>): number {
++  const raw = readRaw(query, 'limit');
++  if (raw === undefined) {
++    return 10;
++  }
++
++  const limit = parseInteger(raw);
++  if (limit === null || limit < 1 || limit > 100) {
++    throw invalid('limit');
++  }
++
++  return limit;
++}
++
++function readSortBy(query: Record<string, unknown>): ProductSortField {
++  const raw = readRaw(query, 'sortBy');
++  if (raw === undefined) {
++    return 'createdAt';
++  }
++
++  const value = raw.trim();
++  if (!isSortField(value)) {
++    throw invalid('sortBy');
++  }
++
++  return value;
++}
++
++function readOrder(query: Record<string, unknown>): ProductSortOrder {
++  const raw = readRaw(query, 'order');
++  if (raw === undefined) {
++    return 'desc';
++  }
++
++  const value = raw.trim();
++  if (!isSortOrder(value)) {
++    throw invalid('order');
++  }
++
++  return value;
++}
++
++function readOptionalPrice(
++  query: Record<string, unknown>,
++  key: 'minPrice' | 'maxPrice',
++): number | undefined {
++  const raw = readRaw(query, key);
++  if (raw === undefined) {
++    return undefined;
++  }
++
++  const price = parseDecimal(raw);
++  if (price === null) {
++    throw invalid(key);
++  }
++
++  return price;
++}
++
++function readSearch(query: Record<string, unknown>): string | undefined {
++  const raw = readRaw(query, 'search');
++  if (raw === undefined) {
++    return undefined;
++  }
++
++  const value = raw.trim();
++  if (value.length === 0) {
++    return undefined;
++  }
++
++  return value;
++}
++
++function readCategory(query: Record<string, unknown>): string | undefined {
++  const raw = readRaw(query, 'category');
++  if (raw === undefined || raw.length === 0) {
++    return undefined;
++  }
++
++  return raw;
++}
++
++export function parseListProductsQuery(query: Record<string, unknown>): ListProductsQuery {
++  return {
++    search: readSearch(query),
++    category: readCategory(query),
++    minPrice: readOptionalPrice(query, 'minPrice'),
++    maxPrice: readOptionalPrice(query, 'maxPrice'),
++    sortBy: readSortBy(query),
++    order: readOrder(query),
++    page: readPage(query),
++    limit: readLimit(query),
++  };
++}
+diff --git a/src/products/products.controller.ts b/src/products/products.controller.ts
+new file mode 100644
+index 0000000..3ae7047
+--- /dev/null
++++ b/src/products/products.controller.ts
+@@ -0,0 +1,18 @@
++import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
++import { ProductsService } from './products.service';
++
++@Controller('products')
++export class ProductsController {
++  constructor(private readonly productsService: ProductsService) {}
++
++  @Post()
++  @HttpCode(HttpStatus.CREATED)
++  create(@Body() body: unknown) {
++    return this.productsService.create(body);
++  }
++
++  @Get()
++  findAll(@Query() query: Record<string, unknown>) {
++    return this.productsService.findAll(query);
++  }
++}
+diff --git a/src/products/products.module.ts b/src/products/products.module.ts
+new file mode 100644
+index 0000000..9b00f47
+--- /dev/null
++++ b/src/products/products.module.ts
+@@ -0,0 +1,9 @@
++import { Module } from '@nestjs/common';
++import { ProductsController } from './products.controller';
++import { ProductsService } from './products.service';
++
++@Module({
++  controllers: [ProductsController],
++  providers: [ProductsService],
++})
++export class ProductsModule {}
+diff --git a/src/products/products.service.ts b/src/products/products.service.ts
+new file mode 100644
+index 0000000..aa3e0e3
+--- /dev/null
++++ b/src/products/products.service.ts
+@@ -0,0 +1,130 @@
++import { BadRequestException, Injectable } from '@nestjs/common';
++import { Prisma, Product } from '@prisma/client';
++import { PrismaService } from '../prisma/prisma.service';
++import { parseCreateProduct } from './parse-create-product';
++import {
++  ListProductsQuery,
++  ProductSortField,
++  ProductSortOrder,
++  parseListProductsQuery,
++} from './parse-list-products-query';
++
++export interface ProductList {
++  data: Product[];
++  total: number;
++  page: number;
++  limit: number;
++  totalPages: number;
++}
++
++@Injectable()
++export class ProductsService {
++  constructor(private readonly prisma: PrismaService) {}
++
++  create(body: unknown): Promise<Product> {
++    const data = parseCreateProduct(body);
++    return this.prisma.product.create({ data });
++  }
++
++  async findAll(query: Record<string, unknown>): Promise<ProductList> {
++    const params = parseListProductsQuery(query);
++    const skip = (params.page - 1) * params.limit;
++    if (!Number.isSafeInteger(skip)) {
++      throw new BadRequestException('Parâmetro page inválido');
++    }
++
++    const where = buildWhere(params);
++    const orderBy = buildOrderBy(params.sortBy, params.order);
++
++    if (params.search === undefined) {
++      return this.findPage(where, orderBy, params, skip);
++    }
++
++    return this.findPageBySearch(where, orderBy, params, params.search, skip);
++  }
++
++  private async findPage(
++    where: Prisma.ProductWhereInput,
++    orderBy: Prisma.ProductOrderByWithRelationInput[],
++    params: ListProductsQuery,
++    skip: number,
++  ): Promise<ProductList> {
++    const [total, data] = await Promise.all([
++      this.prisma.product.count({ where }),
++      this.prisma.product.findMany({
++        where,
++        orderBy,
++        skip,
++        take: params.limit,
++      }),
++    ]);
++
++    return toProductList(data, total, params);
++  }
++
++  private async findPageBySearch(
++    where: Prisma.ProductWhereInput,
++    orderBy: Prisma.ProductOrderByWithRelationInput[],
++    params: ListProductsQuery,
++    search: string,
++    skip: number,
++  ): Promise<ProductList> {
++    const rows = await this.prisma.product.findMany({ where, orderBy });
++    const filtered = rows.filter((product) => matchesSearch(product.name, search));
++    const data = filtered.slice(skip, skip + params.limit);
++
++    return toProductList(data, filtered.length, params);
++  }
++}
++
++function buildWhere(params: ListProductsQuery): Prisma.ProductWhereInput {
++  const where: Prisma.ProductWhereInput = {};
++
++  if (params.category !== undefined) {
++    where.category = params.category;
++  }
++
++  const price: Prisma.FloatFilter = {};
++  if (params.minPrice !== undefined) {
++    price.gte = params.minPrice;
++  }
++  if (params.maxPrice !== undefined) {
++    price.lte = params.maxPrice;
++  }
++  if (params.minPrice !== undefined || params.maxPrice !== undefined) {
++    where.price = price;
++  }
++
++  return where;
++}
++
++function buildOrderBy(
++  sortBy: ProductSortField,
++  order: ProductSortOrder,
++): Prisma.ProductOrderByWithRelationInput[] {
++  const tieBreaker: Prisma.ProductOrderByWithRelationInput = { id: order };
++
++  if (sortBy === 'name') {
++    return [{ name: order }, tieBreaker];
++  }
++
++  if (sortBy === 'price') {
++    return [{ price: order }, tieBreaker];
++  }
++
++  return [{ createdAt: order }, tieBreaker];
++}
++
++function matchesSearch(name: string, search: string): boolean {
++  return name.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR'));
++}
++
++function toProductList(data: Product[], total: number, params: ListProductsQuery): ProductList {
++  return {
++    data,
++    total,
++    page: params.page,
++    limit: params.limit,
++    totalPages: Math.ceil(total / params.limit),
++  };
++}
+diff --git a/test/products.e2e-spec.ts b/test/products.e2e-spec.ts
+new file mode 100644
+index 0000000..852b846
+--- /dev/null
++++ b/test/products.e2e-spec.ts
+@@ -0,0 +1,241 @@
++import { INestApplication } from '@nestjs/common';
++import { Test, TestingModule } from '@nestjs/testing';
++import { PrismaClient } from '@prisma/client';
++import request from 'supertest';
++import { App } from 'supertest/types';
++import { AppModule } from './../src/app.module';
++
++interface ProductBody {
++  id: number;
++  name: string;
++  category: string;
++  price: number;
++  createdAt: string;
++}
++
++interface ProductListBody {
++  data: ProductBody[];
++  total: number;
++  page: number;
++  limit: number;
++  totalPages: number;
++}
++
++function parseJson(text: string): unknown {
++  return JSON.parse(text) as unknown;
++}
++
++function isProduct(value: unknown): value is ProductBody {
++  if (typeof value !== 'object' || value === null) {
++    return false;
++  }
++
++  const record = value as Record<string, unknown>;
++  return (
++    typeof record.id === 'number' &&
++    typeof record.name === 'string' &&
++    typeof record.category === 'string' &&
++    typeof record.price === 'number' &&
++    typeof record.createdAt === 'string'
++  );
++}
++
++function isProductList(value: unknown): value is ProductListBody {
++  if (typeof value !== 'object' || value === null) {
++    return false;
++  }
++
++  const record = value as Record<string, unknown>;
++  return (
++    Array.isArray(record.data) &&
++    record.data.every((item) => isProduct(item)) &&
++    typeof record.total === 'number' &&
++    typeof record.page === 'number' &&
++    typeof record.limit === 'number' &&
++    typeof record.totalPages === 'number'
++  );
++}
++
++function readProduct(text: string): ProductBody {
++  const body = parseJson(text);
++  if (!isProduct(body)) {
++    throw new Error('Resposta de produto inválida');
++  }
++  return body;
++}
++
++function readProductList(text: string): ProductListBody {
++  const body = parseJson(text);
++  if (!isProductList(body)) {
++    throw new Error('Resposta de listagem inválida');
++  }
++  return body;
++}
++
++describe('Products (e2e)', () => {
++  let app: INestApplication<App>;
++  const prisma = new PrismaClient();
++
++  beforeEach(async () => {
++    await prisma.product.deleteMany();
++
++    const moduleFixture: TestingModule = await Test.createTestingModule({
++      imports: [AppModule],
++    }).compile();
++
++    app = moduleFixture.createNestApplication();
++    await app.init();
++  });
++
++  afterEach(async () => {
++    await app.close();
++    await prisma.product.deleteMany();
++  });
++
++  afterAll(async () => {
++    await prisma.$disconnect();
++  });
++
++  it('cria um produto e rejeita dados inválidos', async () => {
++    const created = await request(app.getHttpServer())
++      .post('/products')
++      .send({ name: '  Teclado  ', category: ' Periféricos ', price: 150.5 })
++      .expect(201);
++
++    const product = readProduct(created.text);
++    expect(product).toMatchObject({
++      name: 'Teclado',
++      category: 'Periféricos',
++      price: 150.5,
++    });
++    expect(product.id).toEqual(expect.any(Number));
++    expect(new Date(product.createdAt).toISOString()).toBe(product.createdAt);
++
++    await request(app.getHttpServer()).post('/products').send({}).expect(400);
++    await request(app.getHttpServer())
++      .post('/products')
++      .send({ name: '   ', category: 'Roupas', price: 10 })
++      .expect(400);
++    await request(app.getHttpServer())
++      .post('/products')
++      .send({ name: 'Mouse', category: '', price: 10 })
++      .expect(400);
++    await request(app.getHttpServer())
++      .post('/products')
++      .send({ name: 'Mouse', category: 'Periféricos', price: 0 })
++      .expect(400);
++    await request(app.getHttpServer())
++      .post('/products')
++      .send({ name: 'Mouse', category: 'Periféricos', price: -5 })
++      .expect(400);
++    await request(app.getHttpServer())
++      .post('/products')
++      .send({ name: 'Mouse', category: 'Periféricos', price: '10' })
++      .expect(400);
++  });
++
++  it('lista com busca, filtros, ordenação e paginação', async () => {
++    const server = app.getHttpServer();
++    await request(server).post('/products').send({ name: 'Camiseta Azul', category: 'Roupas', price: 40 }).expect(201);
++    await request(server).post('/products').send({ name: 'Camiseta Verde', category: 'Roupas', price: 80 }).expect(201);
++    await request(server)
++      .post('/products')
++      .send({ name: 'Camiseta Vermelha', category: 'Roupas', price: 60 })
++      .expect(201);
++    await request(server).post('/products').send({ name: 'Calça Jeans', category: 'Roupas', price: 120 }).expect(201);
++    await request(server)
++      .post('/products')
++      .send({ name: 'Camiseta Social', category: 'Social', price: 70 })
++      .expect(201);
++    await request(server).post('/products').send({ name: 'Ação Especial', category: 'Livros', price: 25 }).expect(201);
++
++    const emptyResponse = await request(server).get('/products').query({ category: 'Inexistente' }).expect(200);
++    expect(readProductList(emptyResponse.text)).toEqual({
++      data: [],
++      total: 0,
++      page: 1,
++      limit: 10,
++      totalPages: 0,
++    });
++
++    const filteredResponse = await request(server).get('/products').query({
++      search: 'CAMISETA',
++      category: 'Roupas',
++      minPrice: 50,
++      maxPrice: 100,
++      sortBy: 'price',
++      order: 'asc',
++      page: 1,
++      limit: 10,
++    }).expect(200);
++    const filtered = readProductList(filteredResponse.text);
++
++    expect(filtered.total).toBe(2);
++    expect(filtered.totalPages).toBe(1);
++    expect(filtered.page).toBe(1);
++    expect(filtered.limit).toBe(10);
++    expect(filtered.data.map((product) => product.name)).toEqual(['Camiseta Vermelha', 'Camiseta Verde']);
++
++    const pageResponse = await request(server).get('/products').query({
++      search: 'camiseta',
++      category: 'Roupas',
++      minPrice: 50,
++      maxPrice: 100,
++      sortBy: 'price',
++      order: 'asc',
++      page: 2,
++      limit: 1,
++    }).expect(200);
++    const page = readProductList(pageResponse.text);
++
++    expect(page.total).toBe(2);
++    expect(page.totalPages).toBe(2);
++    expect(page.data).toHaveLength(1);
++    expect(page.data[0]?.name).toBe('Camiseta Verde');
++
++    const accent = readProductList((await request(server).get('/products').query({ search: 'AÇÃO' }).expect(200)).text);
++    expect(accent.total).toBe(1);
++    expect(accent.data[0]?.name).toBe('Ação Especial');
++
++    const exactCategory = readProductList(
++      (await request(server).get('/products').query({ category: 'roupas' }).expect(200)).text,
++    );
++    expect(exactCategory.total).toBe(0);
++
++    const inclusive = readProductList(
++      (await request(server).get('/products').query({ minPrice: 40, maxPrice: 40 }).expect(200)).text,
++    );
++    expect(inclusive.total).toBe(1);
++    expect(inclusive.data[0]?.name).toBe('Camiseta Azul');
++
++    const defaults = readProductList((await request(server).get('/products').expect(200)).text);
++    expect(defaults.page).toBe(1);
++    expect(defaults.limit).toBe(10);
++    expect(defaults.total).toBe(6);
++    expect(defaults.totalPages).toBe(1);
++    expect(defaults.data[0]?.name).toBe('Ação Especial');
++  });
++
++  it('rejeita parâmetros de listagem inválidos', async () => {
++    const server = app.getHttpServer();
++    const cases = [
++      { page: 0 },
++      { page: -1 },
++      { page: 'abc' },
++      { page: 1.5 },
++      { limit: 0 },
++      { limit: 101 },
++      { limit: -3 },
++      { limit: '10.2' },
++      { sortBy: 'id' },
++      { order: 'ASC' },
++      { minPrice: 'abc' },
++      { maxPrice: '10a' },
++      { minPrice: '' },
++    ];
++
++    for (const query of cases) {
++      await request(server).get('/products').query(query).expect(400);
++    }
++  });
++});

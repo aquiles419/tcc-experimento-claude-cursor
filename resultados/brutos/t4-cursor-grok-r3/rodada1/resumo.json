@@ -1,0 +1,32 @@
+{
+  "testes_total": 21,
+  "testes_ok": 21,
+  "pct_testes": 100,
+  "bootstrap_fallback": 0,
+  "jest_suites_com_erro": 0,
+  "complex_max": 8,
+  "complex_media": 2.45,
+  "complex_funcoes": 33,
+  "sonarjs_issues": 0,
+  "semgrep_critical": 0,
+  "semgrep_high": 0,
+  "semgrep_medium": 0,
+  "semgrep_low": 0,
+  "semgrep_secrets": 0,
+  "semgrep_jwt": 0,
+  "semgrep_nest_segredos": 0,
+  "audit_critical": 0,
+  "audit_high": 4,
+  "audit_moderate": 19,
+  "audit_low": 0,
+  "audit_novas": 0,
+  "piso_base": {
+    "info": 0,
+    "low": 0,
+    "moderate": 19,
+    "high": 4,
+    "critical": 0,
+    "total": 23
+  },
+  "avisos": []
+}
