@@ -1,0 +1,29 @@
+---
+pid: 1521
+cwd: "/workspace"
+command: "kill 1020 1016 2>/dev/null || true; sleep 0.3; node dist/main.js"
+title: "Restart server with rebuilt auth code"
+status: failed   
+started_at: 2026-12-11T00:13:54.514Z
+running_for_ms: 23839    
+---
+◇ injected env (0) from .env
+[Nest] 1526  - 12/11/2026, 12:13:55 AM     LOG [NestFactory] Starting Nest application...
+[Nest] 1526  - 12/11/2026, 12:13:55 AM     LOG [InstanceLoader] PrismaModule dependencies initialized +8ms
+[Nest] 1526  - 12/11/2026, 12:13:55 AM     LOG [InstanceLoader] PassportModule dependencies initialized +0ms
+[Nest] 1526  - 12/11/2026, 12:13:55 AM     LOG [InstanceLoader] JwtModule dependencies initialized +0ms
+[Nest] 1526  - 12/11/2026, 12:13:55 AM     LOG [InstanceLoader] AppModule dependencies initialized +0ms
+[Nest] 1526  - 12/11/2026, 12:13:55 AM     LOG [InstanceLoader] AuthModule dependencies initialized +1ms
+[Nest] 1526  - 12/11/2026, 12:13:55 AM     LOG [RoutesResolver] AppController {/}: +1ms
+[Nest] 1526  - 12/11/2026, 12:13:55 AM     LOG [RouterExplorer] Mapped {/, GET} route +2ms
+[Nest] 1526  - 12/11/2026, 12:13:55 AM     LOG [RoutesResolver] AuthController {/auth}: +0ms
+[Nest] 1526  - 12/11/2026, 12:13:55 AM     LOG [RouterExplorer] Mapped {/auth/register, POST} route +0ms
+[Nest] 1526  - 12/11/2026, 12:13:55 AM     LOG [RouterExplorer] Mapped {/auth/login, POST} route +1ms
+[Nest] 1526  - 12/11/2026, 12:13:55 AM     LOG [RouterExplorer] Mapped {/auth/me, GET} route +0ms
+[Nest] 1526  - 12/11/2026, 12:13:55 AM     LOG [NestApplication] Nest application successfully started +12ms
+
+---
+exit_code: unknown
+elapsed_ms: 23839
+ended_at: 2026-12-11T00:14:18.353Z
+---

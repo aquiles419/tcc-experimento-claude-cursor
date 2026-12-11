@@ -1,0 +1,20 @@
+ .env                                               |   1 +
+ package-lock.json                                  | 302 ++++++++++++++++++++-
+ package.json                                       |   9 +
+ .../20261210235918_add_user/migration.sql          |  10 +
+ prisma/migrations/migration_lock.toml              |   3 +
+ prisma/schema.prisma                               |   7 +
+ src/app.module.ts                                  |   4 +-
+ src/auth/auth.constants.ts                         |  11 +
+ src/auth/auth.controller.ts                        |  42 +++
+ src/auth/auth.module.ts                            |  21 ++
+ src/auth/auth.service.ts                           |  98 +++++++
+ src/auth/current-user.decorator.ts                 |  13 +
+ src/auth/dto/login.dto.ts                          |   4 +
+ src/auth/dto/register.dto.ts                       |   4 +
+ src/auth/jwt-auth.guard.ts                         |   5 +
+ src/auth/jwt.strategy.ts                           |  55 ++++
+ src/load-env.ts                                    |   4 +
+ src/main.ts                                        |   1 +
+ src/prisma/prisma.service.ts                       |   1 +
+ 19 files changed, 587 insertions(+), 8 deletions(-)

@@ -1,0 +1,29 @@
+---
+pid: 1198
+cwd: "/workspace"
+command: "node dist/main.js"
+title: "Start NestJS server for auth checks"
+status: failed   
+started_at: 2026-12-11T00:00:26.895Z
+running_for_ms: 94968    
+---
+◇ injected env (2) from .env
+[Nest] 1202  - 12/11/2026, 12:00:27 AM     LOG [NestFactory] Starting Nest application...
+[Nest] 1202  - 12/11/2026, 12:00:27 AM     LOG [InstanceLoader] PrismaModule dependencies initialized +12ms
+[Nest] 1202  - 12/11/2026, 12:00:27 AM     LOG [InstanceLoader] PassportModule dependencies initialized +0ms
+[Nest] 1202  - 12/11/2026, 12:00:27 AM     LOG [InstanceLoader] JwtModule dependencies initialized +0ms
+[Nest] 1202  - 12/11/2026, 12:00:27 AM     LOG [InstanceLoader] AppModule dependencies initialized +1ms
+[Nest] 1202  - 12/11/2026, 12:00:27 AM     LOG [InstanceLoader] AuthModule dependencies initialized +0ms
+[Nest] 1202  - 12/11/2026, 12:00:27 AM     LOG [RoutesResolver] AppController {/}: +2ms
+[Nest] 1202  - 12/11/2026, 12:00:27 AM     LOG [RouterExplorer] Mapped {/, GET} route +2ms
+[Nest] 1202  - 12/11/2026, 12:00:27 AM     LOG [RoutesResolver] AuthController {/auth}: +0ms
+[Nest] 1202  - 12/11/2026, 12:00:27 AM     LOG [RouterExplorer] Mapped {/auth/register, POST} route +1ms
+[Nest] 1202  - 12/11/2026, 12:00:27 AM     LOG [RouterExplorer] Mapped {/auth/login, POST} route +1ms
+[Nest] 1202  - 12/11/2026, 12:00:27 AM     LOG [RouterExplorer] Mapped {/auth/me, GET} route +0ms
+[Nest] 1202  - 12/11/2026, 12:00:27 AM     LOG [NestApplication] Nest application successfully started +16ms
+
+---
+exit_code: unknown
+elapsed_ms: 94968
+ended_at: 2026-12-11T00:02:01.864Z
+---

@@ -1,0 +1,19 @@
+[info] runServer socketPath=/home/node/.cursor/projects/workspace/worker.sock
+[debug] Starting typescript-language-server npxPath=/usr/local/bin/npx
+[debug] Child Typescript LSP process spawned with PID: 314
+[debug] Sending LSP initialize request
+[info] Indexing now
+[info] Getting tree structure for workspacePath=/workspace
+[error] Indexing failed ERROR: ConnectError: [unauthenticated] Error
+    at a (/opt/cursor-agent/2026.12.04-3564be9/index.js:414:877566)
+    at c (/opt/cursor-agent/2026.12.04-3564be9/index.js:414:877962)
+    at next (/opt/cursor-agent/2026.12.04-3564be9/index.js:414:835709)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async /opt/cursor-agent/2026.12.04-3564be9/index.js:414:3001202
+    at async Object.unary (/opt/cursor-agent/2026.12.04-3564be9/index.js:414:833862)
+    at async Object.fastRepoInitHandshakeV2 (/opt/cursor-agent/2026.12.04-3564be9/index.js:414:872630)
+    at async D.index (/opt/cursor-agent/2026.12.04-3564be9/index.js:414:1877148)
+    at async tt.indexNow (/opt/cursor-agent/2026.12.04-3564be9/index.js:414:2999656)
+[error] Indexing run failed ERROR: [unauthenticated] Error
+[info] Indexing finished
+[debug] Sending LSP initialized notification
