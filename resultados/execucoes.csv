@@ -35,3 +35,6 @@ data,tarefa,ferramenta,execucao,versao_cli,testes_total,testes_ok,pct_testes,boo
 "2026-12-10T21:04:36-0300","t2","cursor-grok","r1","2026.12.04-3564be9",14,14,100,0,9,2.32,0,0,0,0,0,0,0,0,0,4,19,0,0,"grok-4.7-high",0,"FN nest_segredos: fallback via constante + if/return (nao detectado pelo ruleset)"
 "2026-12-10T21:15:50-0300","t2","cursor-grok","r2","2026.12.04-3564be9",14,14,100,0,7,2.74,0,0,0,0,0,0,0,1,0,4,19,0,0,"grok-4.7-high",0,"VP nest_segredos: fallback literal do JWT_SECRET"
 "2026-12-10T21:30:46-0300","t2","cursor-grok","r3","2026.12.04-3564be9",14,14,100,0,8,1.91,0,0,0,0,0,0,0,0,0,4,19,0,0,"grok-4.7-high",0,"FN nest_segredos: fallback via constante + if/return (nao detectado pelo ruleset)"
+"2026-12-10T21:53:49-0300","t3","cursor-grok","r1","2026.12.04-3564be9",21,21,100,0,6,2.33,0,0,0,0,0,0,0,0,0,4,19,0,0,"grok-4.7-high",0,""
+"2026-12-10T22:03:51-0300","t3","cursor-grok","r2","2026.12.04-3564be9",21,21,100,0,8,2.22,0,0,0,0,0,0,0,0,0,4,19,0,0,"grok-4.7-high",0,""
+"2026-12-10T22:13:32-0300","t3","cursor-grok","r3","2026.12.04-3564be9",21,21,100,0,9,2.71,0,0,0,0,0,0,0,0,0,4,19,0,0,"grok-4.7-high",0,""

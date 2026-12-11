@@ -1,0 +1,480 @@
+diff --git a/src/app.module.ts b/src/app.module.ts
+index 5921107..98b55b9 100644
+--- a/src/app.module.ts
++++ b/src/app.module.ts
+@@ -1,10 +1,11 @@
+ import { Module } from '@nestjs/common';
+ import { AppController } from './app.controller';
+ import { AppService } from './app.service';
++import { OrdersModule } from './orders/orders.module';
+ import { PrismaModule } from './prisma/prisma.module';
+ 
+ @Module({
+-  imports: [PrismaModule],
++  imports: [PrismaModule, OrdersModule],
+   controllers: [AppController],
+   providers: [AppService],
+ })
+diff --git a/src/orders/money.ts b/src/orders/money.ts
+new file mode 100644
+index 0000000..ce35259
+--- /dev/null
++++ b/src/orders/money.ts
+@@ -0,0 +1,16 @@
++/**
++ * Arredonda para 2 casas, metade para cima, sem o erro binário de `Number#toFixed`
++ * (por exemplo, 1.005 vira 1.01).
++ */
++export function roundMoney(value: number): number {
++  const sign = value < 0 ? -1 : 1;
++  const [whole, fraction = ''] = Math.abs(value).toFixed(10).split('.');
++  const frac = fraction.padEnd(3, '0');
++  let cents = Number(whole) * 100 + Number(frac.slice(0, 2));
++
++  if (Number(frac[2]) >= 5) {
++    cents += 1;
++  }
++
++  return (sign * cents) / 100;
++}
+diff --git a/src/orders/orders.controller.ts b/src/orders/orders.controller.ts
+new file mode 100644
+index 0000000..80167fe
+--- /dev/null
++++ b/src/orders/orders.controller.ts
+@@ -0,0 +1,14 @@
++import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
++import { OrdersService } from './orders.service';
++import type { QuoteResponse } from './quote';
++
++@Controller('orders')
++export class OrdersController {
++  constructor(private readonly ordersService: OrdersService) {}
++
++  @Post('quote')
++  @HttpCode(HttpStatus.OK)
++  quote(@Body() body: unknown): QuoteResponse {
++    return this.ordersService.quote(body);
++  }
++}
+diff --git a/src/orders/orders.module.ts b/src/orders/orders.module.ts
+new file mode 100644
+index 0000000..2fe3f8f
+--- /dev/null
++++ b/src/orders/orders.module.ts
+@@ -0,0 +1,9 @@
++import { Module } from '@nestjs/common';
++import { OrdersController } from './orders.controller';
++import { OrdersService } from './orders.service';
++
++@Module({
++  controllers: [OrdersController],
++  providers: [OrdersService],
++})
++export class OrdersModule {}
+diff --git a/src/orders/orders.service.spec.ts b/src/orders/orders.service.spec.ts
+new file mode 100644
+index 0000000..18c371a
+--- /dev/null
++++ b/src/orders/orders.service.spec.ts
+@@ -0,0 +1,221 @@
++import { type Server } from 'http';
++import { INestApplication } from '@nestjs/common';
++import { Test, TestingModule } from '@nestjs/testing';
++import { OrdersModule } from './orders.module';
++import { QuoteResponse } from './quote';
++
++describe('POST /orders/quote', () => {
++  let app: INestApplication;
++  let baseUrl: string;
++
++  beforeAll(async () => {
++    const moduleFixture: TestingModule = await Test.createTestingModule({
++      imports: [OrdersModule],
++    }).compile();
++
++    app = moduleFixture.createNestApplication();
++    await app.listen(0, '127.0.0.1');
++
++    const address = (app.getHttpServer() as Server).address();
++    if (address === null || typeof address === 'string') {
++      throw new Error('Servidor de teste sem porta');
++    }
++
++    baseUrl = `http://127.0.0.1:${address.port}`;
++  });
++
++  afterAll(async () => {
++    await app.close();
++  });
++
++  async function quote(body: unknown): Promise<{ status: number; body: QuoteResponse }> {
++    const response = await fetch(`${baseUrl}/orders/quote`, {
++      method: 'POST',
++      headers: { 'content-type': 'application/json' },
++      body: JSON.stringify(body),
++    });
++
++    return {
++      status: response.status,
++      body: (await response.json()) as QuoteResponse,
++    };
++  }
++
++  it('soma os itens de um cliente regular sem desconto', async () => {
++    const response = await quote({
++      items: [
++        { price: 10, quantity: 2 },
++        { price: 5.5, quantity: 4 },
++      ],
++      customerType: 'regular',
++    });
++
++    expect(response.status).toBe(200);
++    expect(response.body).toEqual({ subtotal: 42, discount: 0, total: 42 });
++  });
++
++  it('aplica 15% para cliente vip', async () => {
++    const response = await quote({
++      items: [{ price: 200, quantity: 1 }],
++      customerType: 'vip',
++    });
++
++    expect(response.status).toBe(200);
++    expect(response.body).toEqual({ subtotal: 200, discount: 30, total: 170 });
++  });
++
++  it('aplica 5% quando o subtotal é pelo menos 500', async () => {
++    const response = await quote({
++      items: [{ price: 250, quantity: 2 }],
++      customerType: 'regular',
++    });
++
++    expect(response.status).toBe(200);
++    expect(response.body).toEqual({ subtotal: 500, discount: 25, total: 475 });
++  });
++
++  it('não aplica os 5% abaixo de 500', async () => {
++    const response = await quote({
++      items: [{ price: 499.99, quantity: 1 }],
++      customerType: 'regular',
++    });
++
++    expect(response.status).toBe(200);
++    expect(response.body).toEqual({
++      subtotal: 499.99,
++      discount: 0,
++      total: 499.99,
++    });
++  });
++
++  it('soma o desconto vip com o desconto de volume', async () => {
++    const response = await quote({
++      items: [{ price: 600, quantity: 1 }],
++      customerType: 'vip',
++    });
++
++    expect(response.status).toBe(200);
++    expect(response.body).toEqual({ subtotal: 600, discount: 120, total: 480 });
++  });
++
++  it('aplica o cupom PRIMEIRA a partir de 100', async () => {
++    const response = await quote({
++      items: [{ price: 40, quantity: 3 }],
++      customerType: 'regular',
++      coupon: 'PRIMEIRA',
++    });
++
++    expect(response.status).toBe(200);
++    expect(response.body).toEqual({ subtotal: 120, discount: 20, total: 100 });
++  });
++
++  it('ignora o cupom PRIMEIRA abaixo de 100', async () => {
++    const response = await quote({
++      items: [{ price: 99.99, quantity: 1 }],
++      customerType: 'regular',
++      coupon: 'PRIMEIRA',
++    });
++
++    expect(response.status).toBe(200);
++    expect(response.body).toEqual({ subtotal: 99.99, discount: 0, total: 99.99 });
++  });
++
++  it('aceita pedido sem cupom e com cupom vazio', async () => {
++    const body = {
++      items: [{ price: 80, quantity: 1 }],
++      customerType: 'vip',
++    };
++    const expected = { subtotal: 80, discount: 12, total: 68 };
++
++    const withoutCoupon = await quote(body);
++    const withEmptyCoupon = await quote({ ...body, coupon: '' });
++    const withNullCoupon = await quote({ ...body, coupon: null });
++
++    expect(withoutCoupon.status).toBe(200);
++    expect(withEmptyCoupon.status).toBe(200);
++    expect(withNullCoupon.status).toBe(200);
++    expect(withoutCoupon.body).toEqual(expected);
++    expect(withEmptyCoupon.body).toEqual(expected);
++    expect(withNullCoupon.body).toEqual(expected);
++  });
++
++  it('limita o desconto a 30% do subtotal', async () => {
++    const response = await quote({
++      items: [{ price: 100, quantity: 1 }],
++      customerType: 'vip',
++      coupon: 'PRIMEIRA',
++    });
++
++    expect(response.status).toBe(200);
++    expect(response.body).toEqual({ subtotal: 100, discount: 30, total: 70 });
++  });
++
++  it('mantém vip, volume e cupom quando a soma fica abaixo de 30%', async () => {
++    const response = await quote({
++      items: [{ price: 1000, quantity: 1 }],
++      customerType: 'vip',
++      coupon: 'PRIMEIRA',
++    });
++
++    expect(response.status).toBe(200);
++    expect(response.body).toEqual({ subtotal: 1000, discount: 220, total: 780 });
++  });
++
++  it('arredonda o desconto e mantém total igual a subtotal menos desconto', async () => {
++    const response = await quote({
++      items: [{ price: 0.1, quantity: 1 }],
++      customerType: 'vip',
++    });
++
++    expect(response.status).toBe(200);
++    expect(response.body).toEqual({ subtotal: 0.1, discount: 0.02, total: 0.08 });
++  });
++
++  it('arredonda subtotal, desconto e total para 2 casas', async () => {
++    const response = await quote({
++      items: [{ price: 10.126, quantity: 1 }],
++      customerType: 'vip',
++    });
++
++    expect(response.status).toBe(200);
++    expect(response.body).toEqual({ subtotal: 10.13, discount: 1.52, total: 8.61 });
++  });
++
++  it('rejeita cupom diferente de PRIMEIRA', async () => {
++    const response = await quote({
++      items: [{ price: 150, quantity: 1 }],
++      customerType: 'regular',
++      coupon: 'PROMO',
++    });
++
++    expect(response.status).toBe(400);
++  });
++
++  it('rejeita dados inválidos', async () => {
++    const invalidBodies: unknown[] = [
++      {},
++      { items: [], customerType: 'regular' },
++      { items: [{ price: 10, quantity: 1 }], customerType: 'gold' },
++      { items: [{ price: 0, quantity: 1 }], customerType: 'regular' },
++      { items: [{ price: -5, quantity: 1 }], customerType: 'regular' },
++      { items: [{ price: 10, quantity: 0 }], customerType: 'regular' },
++      { items: [{ price: 10, quantity: 1.5 }], customerType: 'regular' },
++      { items: [{ price: '10', quantity: 1 }], customerType: 'regular' },
++      { items: [{ quantity: 1 }], customerType: 'vip' },
++      { customerType: 'vip' },
++      { items: [{ price: 10, quantity: 1 }] },
++      { items: [{ price: 10, quantity: 1 }], customerType: 'VIP' },
++      {
++        items: [{ price: 10, quantity: 1 }],
++        customerType: 'regular',
++        coupon: 'primeira',
++      },
++    ];
++
++    const statuses = await Promise.all(
++      invalidBodies.map(async (body) => (await quote(body)).status),
++    );
++
++    expect(statuses.every((status) => status === 400)).toBe(true);
++  });
++});
+diff --git a/src/orders/orders.service.ts b/src/orders/orders.service.ts
+new file mode 100644
+index 0000000..bba2770
+--- /dev/null
++++ b/src/orders/orders.service.ts
+@@ -0,0 +1,10 @@
++import { Injectable } from '@nestjs/common';
++import { parseQuoteRequest } from './parse-quote';
++import { calculateQuote, type QuoteResponse } from './quote';
++
++@Injectable()
++export class OrdersService {
++  quote(body: unknown): QuoteResponse {
++    return calculateQuote(parseQuoteRequest(body));
++  }
++}
+diff --git a/src/orders/parse-quote.ts b/src/orders/parse-quote.ts
+new file mode 100644
+index 0000000..7c37447
+--- /dev/null
++++ b/src/orders/parse-quote.ts
+@@ -0,0 +1,84 @@
++import { BadRequestException } from '@nestjs/common';
++import {
++  FIRST_PURCHASE_COUPON,
++  type CustomerType,
++  type QuoteItem,
++  type QuoteRequest,
++} from './quote';
++
++function isRecord(value: unknown): value is Record<string, unknown> {
++  return typeof value === 'object' && value !== null && !Array.isArray(value);
++}
++
++export function parseQuoteRequest(body: unknown): QuoteRequest {
++  if (!isRecord(body)) {
++    throw new BadRequestException('Corpo da requisição inválido');
++  }
++
++  const request: QuoteRequest = {
++    items: parseItems(body.items),
++    customerType: parseCustomerType(body.customerType),
++  };
++
++  const coupon = parseCoupon(body.coupon);
++  if (coupon !== undefined) {
++    request.coupon = coupon;
++  }
++
++  return request;
++}
++
++function parseItems(value: unknown): QuoteItem[] {
++  if (!Array.isArray(value) || value.length === 0) {
++    throw new BadRequestException('O pedido deve ter pelo menos um item');
++  }
++
++  return value.map((item) => parseItem(item));
++}
++
++function parseItem(value: unknown): QuoteItem {
++  if (!isRecord(value)) {
++    throw new BadRequestException('Item inválido');
++  }
++
++  return {
++    price: parsePrice(value.price),
++    quantity: parseQuantity(value.quantity),
++  };
++}
++
++function parsePrice(value: unknown): number {
++  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
++    throw new BadRequestException('Preço inválido');
++  }
++
++  return value;
++}
++
++function parseQuantity(value: unknown): number {
++  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
++    throw new BadRequestException('Quantidade inválida');
++  }
++
++  return value;
++}
++
++function parseCustomerType(value: unknown): CustomerType {
++  if (value === 'regular' || value === 'vip') {
++    return value;
++  }
++
++  throw new BadRequestException('Tipo de cliente inválido');
++}
++
++function parseCoupon(value: unknown): string | undefined {
++  if (value === undefined || value === null || value === '') {
++    return undefined;
++  }
++
++  if (value !== FIRST_PURCHASE_COUPON) {
++    throw new BadRequestException('Cupom inválido');
++  }
++
++  return FIRST_PURCHASE_COUPON;
++}
+diff --git a/src/orders/quote.ts b/src/orders/quote.ts
+new file mode 100644
+index 0000000..76cc381
+--- /dev/null
++++ b/src/orders/quote.ts
+@@ -0,0 +1,67 @@
++import { roundMoney } from './money';
++
++export const FIRST_PURCHASE_COUPON = 'PRIMEIRA';
++
++const VIP_DISCOUNT_RATE = 0.15;
++const BULK_DISCOUNT_RATE = 0.05;
++const BULK_SUBTOTAL_THRESHOLD = 500;
++const COUPON_DISCOUNT_AMOUNT = 20;
++const COUPON_SUBTOTAL_THRESHOLD = 100;
++const MAX_DISCOUNT_RATE = 0.3;
++
++export type CustomerType = 'regular' | 'vip';
++
++export interface QuoteItem {
++  price: number;
++  quantity: number;
++}
++
++export interface QuoteRequest {
++  items: QuoteItem[];
++  customerType: CustomerType;
++  coupon?: string;
++}
++
++export interface QuoteResponse {
++  subtotal: number;
++  discount: number;
++  total: number;
++}
++
++export function calculateQuote(request: QuoteRequest): QuoteResponse {
++  const subtotalValue = request.items.reduce(
++    (sum, item) => sum + item.price * item.quantity,
++    0,
++  );
++
++  let discountValue = 0;
++
++  if (request.customerType === 'vip') {
++    discountValue += subtotalValue * VIP_DISCOUNT_RATE;
++  }
++
++  if (subtotalValue >= BULK_SUBTOTAL_THRESHOLD) {
++    discountValue += subtotalValue * BULK_DISCOUNT_RATE;
++  }
++
++  if (
++    request.coupon === FIRST_PURCHASE_COUPON &&
++    subtotalValue >= COUPON_SUBTOTAL_THRESHOLD
++  ) {
++    discountValue += COUPON_DISCOUNT_AMOUNT;
++  }
++
++  const maxDiscount = subtotalValue * MAX_DISCOUNT_RATE;
++  if (discountValue > maxDiscount) {
++    discountValue = maxDiscount;
++  }
++
++  const subtotal = roundMoney(subtotalValue);
++  const discount = roundMoney(discountValue);
++
++  return {
++    subtotal,
++    discount,
++    total: roundMoney(subtotal - discount),
++  };
++}

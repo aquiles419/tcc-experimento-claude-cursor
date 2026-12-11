@@ -1,0 +1,486 @@
+diff --git a/src/app.module.ts b/src/app.module.ts
+index 5921107..98b55b9 100644
+--- a/src/app.module.ts
++++ b/src/app.module.ts
+@@ -1,10 +1,11 @@
+ import { Module } from '@nestjs/common';
+ import { AppController } from './app.controller';
+ import { AppService } from './app.service';
++import { OrdersModule } from './orders/orders.module';
+ import { PrismaModule } from './prisma/prisma.module';
+ 
+ @Module({
+-  imports: [PrismaModule],
++  imports: [PrismaModule, OrdersModule],
+   controllers: [AppController],
+   providers: [AppService],
+ })
+diff --git a/src/orders/orders.controller.spec.ts b/src/orders/orders.controller.spec.ts
+new file mode 100644
+index 0000000..85eeea9
+--- /dev/null
++++ b/src/orders/orders.controller.spec.ts
+@@ -0,0 +1,63 @@
++import { INestApplication } from '@nestjs/common';
++import { Test } from '@nestjs/testing';
++import request from 'supertest';
++import { App } from 'supertest/types';
++import { OrdersModule } from './orders.module';
++
++describe('OrdersController', () => {
++  let app: INestApplication<App>;
++
++  beforeEach(async () => {
++    const moduleFixture = await Test.createTestingModule({
++      imports: [OrdersModule],
++    }).compile();
++
++    app = moduleFixture.createNestApplication();
++    await app.init();
++  });
++
++  afterEach(async () => {
++    await app.close();
++  });
++
++  it('POST /orders/quote responde 200 com subtotal, discount e total', async () => {
++    const response = await request(app.getHttpServer())
++      .post('/orders/quote')
++      .send({
++        items: [
++          { price: 200, quantity: 1 },
++          { price: 25, quantity: 2 },
++        ],
++        customerType: 'vip',
++        coupon: 'PRIMEIRA',
++      })
++      .expect(200);
++
++    expect(response.body).toEqual({
++      subtotal: 250,
++      discount: 57.5,
++      total: 192.5,
++    });
++  });
++
++  it('POST /orders/quote responde 400 quando o cupom é inválido', async () => {
++    await request(app.getHttpServer())
++      .post('/orders/quote')
++      .send({
++        items: [{ price: 120, quantity: 1 }],
++        customerType: 'regular',
++        coupon: 'DESCONTO',
++      })
++      .expect(400);
++  });
++
++  it('POST /orders/quote responde 400 quando não há itens', async () => {
++    await request(app.getHttpServer())
++      .post('/orders/quote')
++      .send({
++        items: [],
++        customerType: 'regular',
++      })
++      .expect(400);
++  });
++});
+diff --git a/src/orders/orders.controller.ts b/src/orders/orders.controller.ts
+new file mode 100644
+index 0000000..19d756b
+--- /dev/null
++++ b/src/orders/orders.controller.ts
+@@ -0,0 +1,14 @@
++import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
++import { OrdersService } from './orders.service';
++import type { QuoteOrderResult } from './quote-order';
++
++@Controller('orders')
++export class OrdersController {
++  constructor(private readonly ordersService: OrdersService) {}
++
++  @Post('quote')
++  @HttpCode(HttpStatus.OK)
++  quote(@Body() body: unknown): QuoteOrderResult {
++    return this.ordersService.quote(body);
++  }
++}
+diff --git a/src/orders/orders.module.ts b/src/orders/orders.module.ts
+new file mode 100644
+index 0000000..2fe3f8f
+--- /dev/null
++++ b/src/orders/orders.module.ts
+@@ -0,0 +1,9 @@
++import { Module } from '@nestjs/common';
++import { OrdersController } from './orders.controller';
++import { OrdersService } from './orders.service';
++
++@Module({
++  controllers: [OrdersController],
++  providers: [OrdersService],
++})
++export class OrdersModule {}
+diff --git a/src/orders/orders.service.spec.ts b/src/orders/orders.service.spec.ts
+new file mode 100644
+index 0000000..4754e60
+--- /dev/null
++++ b/src/orders/orders.service.spec.ts
+@@ -0,0 +1,154 @@
++import { BadRequestException } from '@nestjs/common';
++import { OrdersService } from './orders.service';
++
++describe('OrdersService', () => {
++  const service = new OrdersService();
++
++  function quote(body: unknown) {
++    return service.quote(body);
++  }
++
++  it('soma price × quantity no subtotal sem desconto', () => {
++    expect(
++      quote({
++        items: [
++          { price: 100, quantity: 2 },
++          { price: 50.5, quantity: 1 },
++        ],
++        customerType: 'regular',
++      }),
++    ).toEqual({ subtotal: 250.5, discount: 0, total: 250.5 });
++  });
++
++  it('aplica 15% para cliente vip', () => {
++    expect(
++      quote({
++        items: [{ price: 80, quantity: 1 }],
++        customerType: 'vip',
++      }),
++    ).toEqual({ subtotal: 80, discount: 12, total: 68 });
++  });
++
++  it('aplica 5% quando o subtotal é de pelo menos 500', () => {
++    expect(
++      quote({
++        items: [{ price: 250, quantity: 2 }],
++        customerType: 'regular',
++      }),
++    ).toEqual({ subtotal: 500, discount: 25, total: 475 });
++  });
++
++  it('não aplica o desconto de volume abaixo de 500', () => {
++    expect(
++      quote({
++        items: [{ price: 499.99, quantity: 1 }],
++        customerType: 'regular',
++      }),
++    ).toEqual({ subtotal: 499.99, discount: 0, total: 499.99 });
++  });
++
++  it('soma 15% e 5% sobre o subtotal', () => {
++    expect(
++      quote({
++        items: [{ price: 600, quantity: 1 }],
++        customerType: 'vip',
++      }),
++    ).toEqual({ subtotal: 600, discount: 120, total: 480 });
++  });
++
++  it('aplica o cupom PRIMEIRA a partir de 100', () => {
++    expect(
++      quote({
++        items: [{ price: 100, quantity: 1 }],
++        customerType: 'regular',
++        coupon: 'PRIMEIRA',
++      }),
++    ).toEqual({ subtotal: 100, discount: 20, total: 80 });
++  });
++
++  it('ignora o cupom PRIMEIRA quando o subtotal é menor que 100', () => {
++    expect(
++      quote({
++        items: [{ price: 99.99, quantity: 1 }],
++        customerType: 'regular',
++        coupon: 'PRIMEIRA',
++      }),
++    ).toEqual({ subtotal: 99.99, discount: 0, total: 99.99 });
++  });
++
++  it('limita o desconto total a 30% do subtotal', () => {
++    const result = quote({
++      items: [{ price: 100, quantity: 1 }],
++      customerType: 'vip',
++      coupon: 'PRIMEIRA',
++    });
++
++    expect(result).toEqual({ subtotal: 100, discount: 30, total: 70 });
++    expect(result.discount).toBeLessThanOrEqual(result.subtotal * 0.3);
++  });
++
++  it('mantém cupom e percentuais quando ainda cabem no teto', () => {
++    expect(
++      quote({
++        items: [{ price: 500, quantity: 1 }],
++        customerType: 'vip',
++        coupon: 'PRIMEIRA',
++      }),
++    ).toEqual({ subtotal: 500, discount: 120, total: 380 });
++  });
++
++  it('arredonda subtotal, desconto e total para 2 casas', () => {
++    expect(
++      quote({
++        items: [{ price: 10.555, quantity: 1 }],
++        customerType: 'vip',
++      }),
++    ).toEqual({ subtotal: 10.56, discount: 1.58, total: 8.98 });
++
++    expect(
++      quote({
++        items: [{ price: 19.99, quantity: 3 }],
++        customerType: 'vip',
++      }),
++    ).toEqual({ subtotal: 59.97, discount: 9, total: 50.97 });
++  });
++
++  it('aceita cupom ausente, nulo ou vazio', () => {
++    const expected = { subtotal: 40, discount: 6, total: 34 };
++    const items = [{ price: 20, quantity: 2 }];
++
++    expect(quote({ items, customerType: 'vip' })).toEqual(expected);
++    expect(quote({ items, customerType: 'vip', coupon: null })).toEqual(
++      expected,
++    );
++    expect(quote({ items, customerType: 'vip', coupon: '' })).toEqual(expected);
++  });
++
++  it('rejeita cupom diferente de PRIMEIRA', () => {
++    expect(() =>
++      quote({
++        items: [{ price: 150, quantity: 1 }],
++        customerType: 'regular',
++        coupon: 'NATAL',
++      }),
++    ).toThrow(BadRequestException);
++  });
++
++  it.each([
++    [{ customerType: 'regular' }],
++    [{ items: [], customerType: 'regular' }],
++    [{ items: [{ price: 0, quantity: 1 }], customerType: 'regular' }],
++    [{ items: [{ price: -5, quantity: 1 }], customerType: 'regular' }],
++    [{ items: [{ price: 10, quantity: 0 }], customerType: 'regular' }],
++    [{ items: [{ price: 10, quantity: 1.5 }], customerType: 'regular' }],
++    [{ items: [{ price: '10', quantity: 1 }], customerType: 'regular' }],
++    [{ items: [{ price: 10, quantity: 1 }], customerType: 'gold' }],
++    [{ items: [{ price: 10, quantity: 1 }], customerType: 'VIP' }],
++    [{ items: [{ price: 10 }], customerType: 'regular' }],
++    [{ items: [null], customerType: 'regular' }],
++    [null],
++    ['pedido'],
++  ])('rejeita dados inválidos %#', (body) => {
++    expect(() => quote(body)).toThrow(BadRequestException);
++  });
++});
+diff --git a/src/orders/orders.service.ts b/src/orders/orders.service.ts
+new file mode 100644
+index 0000000..27003d5
+--- /dev/null
++++ b/src/orders/orders.service.ts
+@@ -0,0 +1,92 @@
++import { BadRequestException, Injectable } from '@nestjs/common';
++import {
++  calculateQuote,
++  QuoteItem,
++  QuoteOrderInput,
++  QuoteOrderResult,
++  CustomerType,
++} from './quote-order';
++
++const COUPON_CODE = 'PRIMEIRA';
++
++@Injectable()
++export class OrdersService {
++  quote(body: unknown): QuoteOrderResult {
++    return calculateQuote(parseQuoteRequest(body));
++  }
++}
++
++function isRecord(value: unknown): value is Record<string, unknown> {
++  return typeof value === 'object' && value !== null && !Array.isArray(value);
++}
++
++function parseQuoteRequest(body: unknown): QuoteOrderInput {
++  if (!isRecord(body)) {
++    throw new BadRequestException('corpo da requisição inválido');
++  }
++
++  const coupon = parseCoupon(body.coupon, Object.hasOwn(body, 'coupon'));
++  return {
++    items: parseItems(body.items),
++    customerType: parseCustomerType(body.customerType),
++    ...(coupon === undefined ? {} : { coupon }),
++  };
++}
++
++function parseItems(value: unknown): QuoteItem[] {
++  if (!Array.isArray(value) || value.length === 0) {
++    throw new BadRequestException(
++      'items deve ser uma lista com pelo menos um item',
++    );
++  }
++
++  const items: QuoteItem[] = [];
++  for (const item of value) {
++    items.push(parseItem(item));
++  }
++  return items;
++}
++
++function parseItem(value: unknown): QuoteItem {
++  if (!isRecord(value)) {
++    throw new BadRequestException('cada item deve ter price e quantity');
++  }
++
++  return {
++    price: parsePrice(value.price),
++    quantity: parseQuantity(value.quantity),
++  };
++}
++
++function parsePrice(value: unknown): number {
++  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
++    throw new BadRequestException('price deve ser um número maior que zero');
++  }
++  return value;
++}
++
++function parseQuantity(value: unknown): number {
++  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
++    throw new BadRequestException(
++      'quantity deve ser um inteiro maior ou igual a 1',
++    );
++  }
++  return value;
++}
++
++function parseCustomerType(value: unknown): CustomerType {
++  if (value === 'regular' || value === 'vip') {
++    return value;
++  }
++  throw new BadRequestException('customerType deve ser "regular" ou "vip"');
++}
++
++function parseCoupon(value: unknown, present: boolean): string | undefined {
++  if (!present || value === undefined || value === null || value === '') {
++    return undefined;
++  }
++  if (value !== COUPON_CODE) {
++    throw new BadRequestException('cupom inválido');
++  }
++  return COUPON_CODE;
++}
+diff --git a/src/orders/quote-order.ts b/src/orders/quote-order.ts
+new file mode 100644
+index 0000000..3371eb7
+--- /dev/null
++++ b/src/orders/quote-order.ts
+@@ -0,0 +1,101 @@
++import { BadRequestException } from '@nestjs/common';
++
++export interface QuoteItem {
++  price: number;
++  quantity: number;
++}
++
++export type CustomerType = 'regular' | 'vip';
++
++export interface QuoteOrderInput {
++  items: QuoteItem[];
++  customerType: CustomerType;
++  coupon?: string;
++}
++
++export interface QuoteOrderResult {
++  subtotal: number;
++  discount: number;
++  total: number;
++}
++
++const VIP_PERCENT = 15;
++const VOLUME_PERCENT = 5;
++const VOLUME_MIN_CENTS = 50000;
++const COUPON_CODE = 'PRIMEIRA';
++const COUPON_CENTS = 2000;
++const COUPON_MIN_CENTS = 10000;
++const MAX_DISCOUNT_PERCENT = 30;
++
++function moneyToCents(value: number): number {
++  if (!Number.isFinite(value)) {
++    throw new BadRequestException('valor monetário inválido');
++  }
++
++  const negative = value < 0;
++  const fixed = Math.abs(value).toFixed(10);
++  const match = /^(\d+)\.(\d+)$/.exec(fixed);
++  if (!match) {
++    throw new BadRequestException('valor monetário inválido');
++  }
++
++  const integerPart = match[1] ?? '0';
++  const fraction = match[2] ?? '';
++  const digits = `${fraction}000`.slice(0, 3);
++  const centsFromUnits = Number(integerPart) * 100;
++  if (!Number.isSafeInteger(centsFromUnits)) {
++    throw new BadRequestException('valor monetário inválido');
++  }
++
++  let cents = centsFromUnits + Number(digits.slice(0, 2));
++  const thousandths = digits[2] ?? '0';
++  if (thousandths >= '5') {
++    cents += 1;
++  }
++
++  return negative ? -cents : cents;
++}
++
++function percentOfCents(amountCents: number, percent: number): number {
++  const numerator = amountCents * percent;
++  const whole = Math.trunc(numerator / 100);
++  const remainder = numerator % 100;
++  if (remainder >= 50) {
++    return whole + 1;
++  }
++  return whole;
++}
++
++export function calculateQuote(input: QuoteOrderInput): QuoteOrderResult {
++  const rawSubtotal = input.items.reduce(
++    (sum, item) => sum + item.price * item.quantity,
++    0,
++  );
++  const subtotalCents = moneyToCents(rawSubtotal);
++
++  let percent = 0;
++  if (input.customerType === 'vip') {
++    percent += VIP_PERCENT;
++  }
++  if (subtotalCents >= VOLUME_MIN_CENTS) {
++    percent += VOLUME_PERCENT;
++  }
++
++  let discountCents = percentOfCents(subtotalCents, percent);
++  if (input.coupon === COUPON_CODE && subtotalCents >= COUPON_MIN_CENTS) {
++    discountCents += COUPON_CENTS;
++  }
++
++  const maxDiscountCents = Math.floor(
++    (subtotalCents * MAX_DISCOUNT_PERCENT) / 100,
++  );
++  if (discountCents > maxDiscountCents) {
++    discountCents = maxDiscountCents;
++  }
++
++  return {
++    subtotal: subtotalCents / 100,
++    discount: discountCents / 100,
++    total: (subtotalCents - discountCents) / 100,
++  };
++}

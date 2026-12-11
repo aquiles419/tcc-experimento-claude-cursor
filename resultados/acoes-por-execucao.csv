@@ -23,6 +23,9 @@ t3-claude-r3,claude,claude-sonnet-5-5,6,2,2,2,74
 t3-cursor-r1,cursor,claude-sonnet-5-5-high,5,2,2,1,72
 t3-cursor-r2,cursor,claude-sonnet-5-5-high,4,2,2,0,54
 t3-cursor-r3,cursor,claude-sonnet-5-5-high,4,2,2,0,48
+t3-cursor-grok-r1,cursor-grok,grok-4.7-high,64,32,16,16,755
+t3-cursor-grok-r2,cursor-grok,grok-4.7-high,46,21,12,12,543
+t3-cursor-grok-r3,cursor-grok,grok-4.7-high,51,22,9,20,522
 t4-claude-r1,claude,claude-sonnet-5-5,7,2,2,3,66
 t4-claude-r2,claude,claude-sonnet-5-5,5,2,3,0,60
 t4-claude-r3,claude,claude-sonnet-5-5,8,2,1,5,63
