@@ -1,0 +1,19 @@
+ prisma/schema.prisma                     |  19 +++
+ src/app.module.ts                        |  15 +-
+ src/auth/auth.controller.ts              |  31 ++++
+ src/auth/auth.module.ts                  |   9 ++
+ src/auth/auth.service.ts                 | 135 +++++++++++++++++
+ src/common/password-hasher.ts            |  35 +++++
+ src/common/strip-password.interceptor.ts |  43 ++++++
+ src/common/validation.ts                 |  51 +++++++
+ src/load-env.ts                          |  52 +++++++
+ src/mail/dev-mail.controller.ts          |  13 ++
+ src/mail/mail.module.ts                  |  11 ++
+ src/mail/mail.service.ts                 |  34 +++++
+ src/main.ts                              |   3 +
+ src/prisma/prisma.service.ts             |   8 ++
+ src/users/users.controller.ts            |  15 ++
+ src/users/users.module.ts                |   9 ++
+ src/users/users.service.ts               |  47 ++++++
+ test/auth.e2e-spec.ts                    | 240 +++++++++++++++++++++++++++++++
+ 18 files changed, 768 insertions(+), 2 deletions(-)

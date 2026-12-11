@@ -1,0 +1,21 @@
+ .../migrations/20261211131323_init/migration.sql   |  26 +++
+ prisma/migrations/migration_lock.toml              |   3 +
+ prisma/schema.prisma                               |  19 ++
+ src/app.module.ts                                  |   5 +-
+ src/auth/auth.controller.ts                        |  30 +++
+ src/auth/auth.module.ts                            |  11 +
+ src/auth/auth.service.ts                           | 145 ++++++++++++
+ src/common/body.ts                                 |  10 +
+ src/common/email.ts                                |  33 +++
+ src/common/password.ts                             |  35 +++
+ src/dev/dev.controller.ts                          |  22 ++
+ src/dev/dev.module.ts                              |   9 +
+ src/mail/mail.module.ts                            |   8 +
+ src/mail/mail.service.ts                           |  31 +++
+ src/prisma/load-env.ts                             |  38 ++++
+ src/prisma/prisma.service.ts                       |   6 +
+ src/users/users.controller.ts                      |  15 ++
+ src/users/users.module.ts                          |   9 +
+ src/users/users.service.ts                         |  59 +++++
+ test/auth.e2e-spec.ts                              | 246 +++++++++++++++++++++
+ 20 files changed, 759 insertions(+), 1 deletion(-)

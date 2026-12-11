@@ -1,0 +1,14 @@
+ prisma/schema.prisma            |  14 ++++
+ src/app.module.ts               |   5 +-
+ src/auth/auth.controller.ts     |  34 +++++++++
+ src/auth/auth.module.ts         |   9 +++
+ src/auth/auth.service.ts        | 153 ++++++++++++++++++++++++++++++++++++++++
+ src/common/email.util.ts        |  15 ++++
+ src/common/password.util.ts     |  52 ++++++++++++++
+ src/mail/dev-mail.controller.ts |  12 ++++
+ src/mail/mail.module.ts         |  11 +++
+ src/mail/mail.service.ts        |  40 +++++++++++
+ src/users/users.controller.ts   |  16 +++++
+ src/users/users.module.ts       |   9 +++
+ src/users/users.service.ts      |  55 +++++++++++++++
+ 13 files changed, 424 insertions(+), 1 deletion(-)
